@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { CartProvider } from './context/CartContext'
+import { TiendaProvider } from './context/TiendaContext'
 import { AuthProvider } from './context/AuthContext'
 import { FavoritosProvider } from './context/FavoritosContext'
 import { instalarFallbackGlobalImagenes } from './lib/fallbackImagenes'
@@ -15,9 +16,11 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <AuthProvider>
         <FavoritosProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
+          <TiendaProvider>
+            <CartProvider>
+              <App />
+            </CartProvider>
+          </TiendaProvider>
         </FavoritosProvider>
       </AuthProvider>
     </ErrorBoundary>

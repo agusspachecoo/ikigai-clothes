@@ -310,7 +310,33 @@ Deno.serve(async (req) => {
       )
     }
 
-    const resultadoPromociones = calcularPromociones(itemsResueltos, promociones)
+    // Las órdenes que llegan acá son de Mercado Pago (tarjeta): el precio fijo
+    // del pack se expresa como precio de lista usando el descuento global de
+    // transferencia de la tienda, para no aplicar ese descuento en tarjeta.
+    const { data: filasConfigTransferencia, error: errorConfigTransferencia } = await supabase
+      .from('config_tienda')
+      .select('clave, valor')
+      .eq('clave', 'descuento_transferencia')
+
+    if (errorConfigTransferencia) {
+      console.error('Error leyendo descuento_transferencia:', errorConfigTransferencia)
+      return json(
+        { error: 'No pudimos leer la configuración de la tienda. Intentá de nuevo.' },
+        { status: 500 },
+      )
+    }
+
+    const valorDescuentoTransferencia =
+      filasConfigTransferencia?.find((c) => c.clave === 'descuento_transferencia')?.valor ?? '0'
+    const pctTransferencia = Math.min(
+      1,
+      Math.max(0, (Number(String(valorDescuentoTransferencia).replace(',', '.')) || 0) / 100),
+    )
+
+    const resultadoPromociones = calcularPromociones(itemsResueltos, promociones, new Date(), {
+      esTransferencia: false,
+      descuentoTransferencia: pctTransferencia,
+    })
     const descuentoPromociones = resultadoPromociones.descuento
     const subtotalPostPromociones = Math.max(0, round2(subtotalReal - descuentoPromociones))
 

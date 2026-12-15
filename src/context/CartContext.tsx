@@ -4,11 +4,12 @@ import type { CartItem } from '../types/cart'
 import { CartContext, type DetallePrenda, type ItemNuevo, type ResultadoValidacion } from './cart'
 import { supabase } from '../lib/supabase'
 import type { CuponAplicado } from '../lib/cupones'
-import { calcularDescuentoCupon } from '../lib/cupones'
-import { calcularDescuentoOutfit, DESCUENTO_OUTFIT_PCT, type OutfitComposicion } from '../lib/outfits'
+import type { OutfitComposicion } from '../lib/outfits'
 import { claveVariante, detectarColisiones, idsOutfitsARemover, type Colision } from '../lib/conflictos'
-import { calcularPromociones, type Promocion } from '../lib/promociones'
+import type { Promocion } from '../lib/promociones'
 import { normalizarUrlImagen } from '../lib/imagenes'
+import { calcularTotalesCarrito } from '../lib/totales'
+import { useTienda } from './tienda'
 
 const STORAGE_KEY = 'ikigai-cart'
 const CUPON_STORAGE_KEY = 'ikigai-cupon'
@@ -60,6 +61,7 @@ function agregarItem(prev: CartItem[], item: CartItem): CartItem[] {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { descuento_transferencia } = useTienda()
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
@@ -436,35 +438,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items],
   )
   const count = useMemo(() => items.reduce((n, i) => n + i.cantidad, 0), [items])
-  const resultadoPromociones = useMemo(
-    () => calcularPromociones(items, promociones),
-    [items, promociones],
-  )
-  const descuentoPromociones = resultadoPromociones.descuento
-  const promocionesAplicadas = resultadoPromociones.aplicadas
-  const subtotalPostPromociones = Math.max(0, total - descuentoPromociones)
-  const descuentoCupon = useMemo(
-    () => calcularDescuentoCupon(cupon, subtotalPostPromociones),
-    [cupon, subtotalPostPromociones],
-  )
-  const descuentoOutfit = useMemo(
+
+  const totalesTarjeta = useMemo(
     () =>
-      calcularDescuentoOutfit(
+      calcularTotalesCarrito({
         items,
+        promociones,
         outfits,
-        DESCUENTO_OUTFIT_PCT,
-        resultadoPromociones.unidadesConsumidas,
-      ),
-    [items, outfits, resultadoPromociones],
+        cupon,
+        descuentoTransferenciaTienda: descuento_transferencia,
+        esTransferencia: false,
+      }),
+    [items, promociones, outfits, cupon, descuento_transferencia],
   )
-  const totalConDescuento = useMemo(
+  const totalesTransferencia = useMemo(
     () =>
-      Math.max(
-        0,
-        subtotalPostPromociones - descuentoOutfit - descuentoCupon,
-      ),
-    [subtotalPostPromociones, descuentoOutfit, descuentoCupon],
+      calcularTotalesCarrito({
+        items,
+        promociones,
+        outfits,
+        cupon,
+        descuentoTransferenciaTienda: descuento_transferencia,
+        esTransferencia: true,
+      }),
+    [items, promociones, outfits, cupon, descuento_transferencia],
   )
+
+  // Compatibilidad con la UI existente: los campos planos representan el
+  // total pagando con tarjeta/Mercado Pago (sin descuento de transferencia).
+  const descuentoPromociones = totalesTarjeta.descuentoPromociones
+  const promocionesAplicadas = totalesTarjeta.promocionesAplicadas
+  const descuentoCupon = totalesTarjeta.descuentoCupon
+  const descuentoOutfit = totalesTarjeta.descuentoOutfit
+  const totalConDescuento = totalesTarjeta.totalConDescuento
 
   const value = useMemo(
     () => ({
@@ -489,6 +495,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       promocionesAplicadas,
       promociones,
       totalConDescuento,
+      totalesTarjeta,
+      totalesTransferencia,
       aplicarCupon,
       quitarCupon,
     }),
@@ -514,6 +522,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       promocionesAplicadas,
       promociones,
       totalConDescuento,
+      totalesTarjeta,
+      totalesTransferencia,
       aplicarCupon,
       quitarCupon,
     ],

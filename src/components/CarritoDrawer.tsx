@@ -16,6 +16,7 @@ export function CarritoDrawer() {
     descuentoPromociones,
     promocionesAplicadas,
     totalConDescuento,
+    totalesTransferencia,
     eliminarItem,
     actualizarCantidad,
     removerOutfitCompleto,
@@ -204,6 +205,14 @@ export function CarritoDrawer() {
                   <dt>Total</dt>
                   <dd>${formatearPrecio(totalConDescuento)}</dd>
                 </div>
+                {totalesTransferencia.totalConDescuento < totalConDescuento && (
+                  <div className="flex justify-between text-sm text-emerald-700">
+                    <dt>Pagando por transferencia</dt>
+                    <dd className="font-semibold">
+                      ${formatearPrecio(totalesTransferencia.totalConDescuento)}
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               {cuotas_sin_interes > 1 && (

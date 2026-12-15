@@ -283,3 +283,35 @@ describe('calcularPromociones', () => {
     expect(resultado.descuento).toBe(19_999)
   })
 })
+
+describe('calcularPromociones: packs y método de pago', () => {
+  const pack = () =>
+    promo({
+      id: 'pack-2x35',
+      nombre: '2 remeras por $35.000',
+      tipo: 'pack',
+      precio_fijo: 35_000,
+      grupos: [{ cantidad_requerida: 2, producto_ids: ['remera'] }],
+    })
+  const items = [{ producto_id: 'remera', talle: 'M', cantidad: 2, precio_unitario: 50_000 }]
+
+  it('usa el precio fijo como monto final por transferencia', () => {
+    const resultado = calcularPromociones(items, [pack()], AHORA, {
+      esTransferencia: true,
+      descuentoTransferencia: 0.2,
+    })
+
+    expect(resultado.descuento).toBe(65_000)
+    expect(resultado.montoPrecioFijoTransferencia).toBe(35_000)
+  })
+
+  it('en tarjeta invierte el descuento global para obtener el precio de lista', () => {
+    const resultado = calcularPromociones(items, [pack()], AHORA, {
+      esTransferencia: false,
+      descuentoTransferencia: 0.2,
+    })
+
+    expect(resultado.descuento).toBe(56_250)
+    expect(resultado.montoPrecioFijoTransferencia).toBe(35_000)
+  })
+})

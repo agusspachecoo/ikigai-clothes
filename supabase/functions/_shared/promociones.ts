@@ -1,3 +1,5 @@
+import { precioListaDesdeTransferencia } from './precios.ts'
+
 export type TipoPromocion = 'pack' | 'combo'
 
 export interface PromocionGrupo {
@@ -43,6 +45,19 @@ export interface ResultadoPromociones {
   descuento: number
   aplicadas: PromocionAplicada[]
   unidadesConsumidas: Map<string, number>
+  /**
+   * Parte del subtotal que, en modo transferencia, corresponde a packs de
+   * precio fijo y ya está expresada como monto final de transferencia. No se
+   * le vuelve a aplicar el descuento global de transferencia.
+   */
+  montoPrecioFijoTransferencia: number
+}
+
+export interface OpcionesPromociones {
+  /** Si el pago es por transferencia, el precio fijo del pack es el monto final. */
+  esTransferencia?: boolean
+  /** Descuento global de transferencia como fracción (0.2 = 20%). */
+  descuentoTransferencia?: number
 }
 
 interface Linea {
@@ -160,9 +175,14 @@ export interface EvaluacionPromocion {
   packs?: number
   conjuntos?: number
   consumida: Map<string, number>
+  montoPrecioFijoTransferencia?: number
 }
 
-function evaluarPromocion(promo: Promocion, lineas: Map<string, Linea>): EvaluacionPromocion | null {
+function evaluarPromocion(
+  promo: Promocion,
+  lineas: Map<string, Linea>,
+  opciones: OpcionesPromociones = {},
+): EvaluacionPromocion | null {
   const grupos = normalizarGrupos(promo)
   if (grupos.length === 0) return null
 
@@ -171,8 +191,16 @@ function evaluarPromocion(promo: Promocion, lineas: Map<string, Linea>): Evaluac
   if (promo.tipo === 'pack') {
     const grupo = grupos[0]
     const requeridas = grupo.cantidad_requerida
-    const precioFijo = Number(promo.precio_fijo) || 0
-    if (requeridas < 1 || precioFijo <= 0) return null
+    const precioFijoTransferencia = Number(promo.precio_fijo) || 0
+    if (requeridas < 1 || precioFijoTransferencia <= 0) return null
+
+    const descuentoTransferencia = Number(opciones.descuentoTransferencia) || 0
+    // En tarjeta el precio fijo cargado en el admin es el de transferencia:
+    // se le aplica la inversa del descuento global para que, al no tener
+    // descuento de transferencia, el total sea el precio de lista correcto.
+    const precioFijo = opciones.esTransferencia
+      ? precioFijoTransferencia
+      : precioListaDesdeTransferencia(precioFijoTransferencia, descuentoTransferencia)
 
     const unidades = unidadesDisponibles(lineas, grupo.producto_ids, consumida)
     const maxPacks = Math.floor(unidades.length / requeridas)
@@ -191,7 +219,13 @@ function evaluarPromocion(promo: Promocion, lineas: Map<string, Linea>): Evaluac
 
     if (packs <= 0) return null
 
-    return { promo, descuento: round2(descuento), packs, consumida }
+    return {
+      promo,
+      descuento: round2(descuento),
+      packs,
+      consumida,
+      montoPrecioFijoTransferencia: round2(packs * precioFijoTransferencia),
+    }
   }
 
   if (grupos.length < 2) return null
@@ -239,6 +273,7 @@ export function calcularPromociones(
   items: ItemPromocion[],
   promociones: Promocion[],
   ahora: Date = new Date(),
+  opciones: OpcionesPromociones = {},
 ): ResultadoPromociones {
   const lineas = lineasDeItems(items)
   const subtotal = items.reduce(
@@ -253,7 +288,7 @@ export function calcularPromociones(
 
   const evaluaciones: EvaluacionPromocion[] = []
   for (const promo of vigentes) {
-    const evaluacion = evaluarPromocion(promo, lineas)
+    const evaluacion = evaluarPromocion(promo, lineas, opciones)
     if (evaluacion) evaluaciones.push(evaluacion)
   }
 
@@ -267,6 +302,7 @@ export function calcularPromociones(
   const aplicadas: PromocionAplicada[] = []
   const consumida = new Map<string, number>()
   let descuento = 0
+  let montoPrecioFijoTransferencia = 0
 
   for (const evaluacion of combinacion) {
     const compatible = [...evaluacion.consumida.entries()].every(
@@ -280,6 +316,7 @@ export function calcularPromociones(
     if (!compatible) continue
 
     descuento += evaluacion.descuento
+    montoPrecioFijoTransferencia += evaluacion.montoPrecioFijoTransferencia ?? 0
     for (const [key, cantidad] of evaluacion.consumida) {
       consumida.set(key, (consumida.get(key) ?? 0) + cantidad)
     }
@@ -297,5 +334,10 @@ export function calcularPromociones(
 
   const descuentoFinal = Math.min(round2(descuento), round2(subtotal))
 
-  return { descuento: descuentoFinal, aplicadas, unidadesConsumidas: consumida }
+  return {
+    descuento: descuentoFinal,
+    aplicadas,
+    unidadesConsumidas: consumida,
+    montoPrecioFijoTransferencia: round2(montoPrecioFijoTransferencia),
+  }
 }

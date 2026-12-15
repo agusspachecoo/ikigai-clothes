@@ -91,10 +91,8 @@ export function Checkout() {
     vaciar,
     eliminarProductos,
     cupon,
-    descuentoCupon,
-    descuentoOutfit,
-    descuentoPromociones,
-    promocionesAplicadas,
+    totalesTarjeta,
+    totalesTransferencia,
   } = useCart()
   const { descuento_transferencia, umbral_envio_gratis, envio_gratis_activo, cuotas_sin_interes } =
     useTienda()
@@ -140,14 +138,15 @@ export function Checkout() {
   const retiro = opcionEnvio?.id_servicio === OPCION_SHOWROOM.id_servicio
 
   const esTransferencia = metodoPago === 'transferencia'
-  const subtotalPostPromociones = Math.max(0, total - descuentoPromociones)
-  const descuentoTransferencia = esTransferencia
-    ? subtotalPostPromociones * descuento_transferencia
-    : 0
-  const subtotalConDescuento = Math.max(
-    0,
-    subtotalPostPromociones - descuentoTransferencia - descuentoCupon - descuentoOutfit,
-  )
+  const totales = esTransferencia ? totalesTransferencia : totalesTarjeta
+  const {
+    descuentoPromociones,
+    promocionesAplicadas,
+    descuentoCupon,
+    descuentoOutfit,
+    descuentoTransferencia,
+  } = totales
+  const subtotalConDescuento = totales.totalConDescuento
 
   const aplicarCotizacion = useCallback(
     (res: ResultadoCotizacion | null, cpConsultado: string) => {

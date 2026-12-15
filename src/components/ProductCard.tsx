@@ -182,9 +182,17 @@ export function ProductCard({
         )}
       </Link>
 
+      {/* Descuento: badge arriba a la derecha, sin capturar el clic para que
+          la tarjeta siga navegando al detalle. */}
+      {descuento > 0 && (
+        <span className="pointer-events-none absolute right-2 top-2 z-20 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-white shadow-md">
+          -{Math.round(descuento)}%
+        </span>
+      )}
+
       {/* Favorito: único ícono sobre la foto, arriba a la izquierda (fuera del
           enlace para que el click no navegue al producto). */}
-          <div className="absolute top-2 left-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 shadow-sm ring-1 ring-black/5 backdrop-blur transition-all duration-300 ease-in-out hover:scale-110 hover:bg-white">
+      <div className="absolute top-2 left-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 shadow-sm ring-1 ring-black/5 backdrop-blur transition-all duration-300 ease-in-out hover:scale-110 hover:bg-white">
         <BotonFavorito productoId={producto.id} />
       </div>
     </div>

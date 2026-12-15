@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { ComunidadFoto } from '../types/database'
-import { srcsetImagen } from '../lib/imagenes'
 import { ImagenSegura } from './ImagenSegura'
 import { useSwipe } from '../hooks/useSwipe'
 
@@ -77,7 +76,9 @@ export function CommunitySection() {
     }
 
     cargar()
-    return () => { activo = false }
+    return () => {
+      activo = false
+    }
   }, [])
 
   useEffect(() => {
@@ -158,18 +159,14 @@ export function CommunitySection() {
                 <ImagenSegura
                   src={foto.img}
                   carpeta="comunidad"
-                  srcSet={srcsetImagen(foto.img, 176, false, { carpeta: 'comunidad' }).srcset}
-                  sizes={srcsetImagen(foto.img, 176, false, { carpeta: 'comunidad' }).sizes}
                   alt={
                     foto.handle
                       ? `Look de la comunidad de ${foto.autor} (${foto.handle})`
                       : `Look de la comunidad de ${foto.autor}`
                   }
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
-                  width={176}
-                  height={313}
                 />
                 <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
                 <span className="absolute bottom-2 left-2 text-white text-xs font-semibold drop-shadow">

@@ -3,6 +3,7 @@ import type { CartItem } from '../types/cart'
 import type { CuponAplicado } from '../lib/cupones'
 import type { Colision } from '../lib/conflictos'
 import type { PromocionAplicada, Promocion } from '../lib/promociones'
+import type { TotalesCarrito } from '../lib/totales'
 
 /** Item nuevo tal como lo declara la UI, antes de validarlo contra el carrito. */
 export type ItemNuevo = Omit<CartItem, 'cantidad'> & { cantidad?: number }
@@ -64,8 +65,12 @@ export interface CartContextValue {
   promocionesAplicadas: PromocionAplicada[]
   /** Promociones activas consultadas para el storefront */
   promociones: Promocion[]
-  /** Total a cobrar: subtotal - promos - outfit - cupón */
+  /** Total a cobrar con tarjeta/Mercado Pago: subtotal - promos - outfit - cupón */
   totalConDescuento: number
+  /** Desglose completo para pago con tarjeta/Mercado Pago */
+  totalesTarjeta: TotalesCarrito
+  /** Desglose completo para pago por transferencia */
+  totalesTransferencia: TotalesCarrito
   aplicarCupon: (cupon: CuponAplicado) => void
   quitarCupon: () => void
 }

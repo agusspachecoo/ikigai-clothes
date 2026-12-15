@@ -8,7 +8,6 @@ import { WhatsAppButton } from '../components/WhatsAppButton'
 import { BannerCookies } from '../components/BannerCookies'
 import { Analytics } from '../components/Analytics'
 import { useAuth } from '../context/auth'
-import { TiendaProvider } from '../context/TiendaContext'
 
 const WELCOME_FLAG = 'ikigai-auth-welcome-visto'
 
@@ -41,23 +40,21 @@ export function StoreLayout() {
   const esAdmin = location.pathname.startsWith('/admin')
 
   return (
-    <TiendaProvider>
-      <div className="min-h-screen bg-base-200 flex flex-col">
-        <Header />
+    <div className="min-h-screen bg-base-200 flex flex-col">
+      <Header />
 
-        <main className="flex-1 pb-14 lg:pb-0">
-          <Outlet />
-        </main>
+      <main className="flex-1 pb-14 lg:pb-0">
+        <Outlet />
+      </main>
 
-        <AuthModal />
+      <AuthModal />
 
-        {!esAdmin && <Analytics />}
-        {!esAdmin && <WhatsAppButton />}
+      {!esAdmin && <Analytics />}
+      {!esAdmin && <WhatsAppButton />}
 
-        <Footer />
-        {!esAdmin && <BannerCookies />}
-      </div>
-    </TiendaProvider>
+      <Footer />
+      {!esAdmin && <BannerCookies />}
+    </div>
   )
 }
 

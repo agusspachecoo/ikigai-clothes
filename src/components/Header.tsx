@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useCart } from '../context/cart'
 import { useAuth } from '../context/auth'
@@ -10,6 +10,55 @@ import { SocialLinks } from './SocialLinks'
 import { useCierreModal } from '../hooks/useCierreModal'
 import logoWhite from '../assets/logo-white.png'
 import { formatearPrecio } from '../lib/precios'
+
+const GRUPOS_CATEGORIAS = [
+  {
+    titulo: 'Prendas',
+    patron:
+      /remer|buzo|pantal|bermuda|musculos|short|camisa|campera|sweater|top|conjunto|vestido|pollera|chomba|polo/i,
+  },
+  {
+    titulo: 'Accesorios',
+    patron: /accesor|gorra|gorro|media|bolso|mochila|cintur|bufanda|lente/i,
+  },
+]
+
+function agruparCategorias(categorias: { id: string; nombre: string; slug: string }[]) {
+  const usadas = new Set<string>()
+  const grupos = GRUPOS_CATEGORIAS.map((grupo) => {
+    const items = categorias.filter((cat) => {
+      if (usadas.has(cat.id)) return false
+      return grupo.patron.test(cat.nombre)
+    })
+    for (const item of items) usadas.add(item.id)
+    return { titulo: grupo.titulo, items }
+  }).filter((grupo) => grupo.items.length > 0)
+
+  const resto = categorias.filter((cat) => !usadas.has(cat.id))
+  if (resto.length > 0) grupos.push({ titulo: 'Más categorías', items: resto })
+
+  return grupos
+}
+
+const MAX_CATEGORIAS_POR_BLOQUE = 4
+
+/** Divide grupos largos en bloques sin repetir el mismo título en columnas contiguas. */
+function dividirGruposEnBloques(
+  grupos: ReturnType<typeof agruparCategorias>,
+): { titulo: string; items: (typeof grupos)[number]['items'] }[] {
+  return grupos.flatMap((grupo) => {
+    if (grupo.items.length <= MAX_CATEGORIAS_POR_BLOQUE) {
+      return [{ titulo: grupo.titulo, items: grupo.items }]
+    }
+
+    const cantidadBloques = Math.ceil(grupo.items.length / MAX_CATEGORIAS_POR_BLOQUE)
+    const tamanioBloque = Math.ceil(grupo.items.length / cantidadBloques)
+    return Array.from({ length: cantidadBloques }, (_, indice) => ({
+      titulo: indice === 0 ? grupo.titulo : 'Más opciones',
+      items: grupo.items.slice(indice * tamanioBloque, (indice + 1) * tamanioBloque),
+    }))
+  })
+}
 
 const NAV_ITEMS = [
   { to: '/', label: 'Inicio' },
@@ -29,6 +78,7 @@ export function Header() {
   const { categorias } = useCategorias()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [megaMenuAbierto, setMegaMenuAbierto] = useState(false)
   const [vistaCategorias, setVistaCategorias] = useState(false)
   const [busquedaOpen, setBusquedaOpen] = useState(false)
   const [perfilMenuAbierto, setPerfilMenuAbierto] = useState(false)
@@ -54,6 +104,11 @@ export function Header() {
     setMenuOpen(false)
     setCarritoAbierto(true)
   }, [setCarritoAbierto])
+
+  const bloquesCategorias = useMemo(
+    () => dividirGruposEnBloques(agruparCategorias(categorias)),
+    [categorias],
+  )
 
   const porcentajeDescuento = descuento_transferencia ? Math.round(descuento_transferencia * 100) : 20
 
@@ -267,13 +322,32 @@ export function Header() {
         </div>
 
         {/* Navegación desktop */}
-        <nav className="hidden lg:flex items-center justify-center border-t border-white/10">
+        <nav
+          className="hidden lg:flex items-center justify-center border-t border-white/10"
+          onMouseLeave={() => setMegaMenuAbierto(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMegaMenuAbierto(false)
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setMegaMenuAbierto(false)
+            }
+          }}
+        >
           {NAV_ITEMS.map((item) => {
             if (item.to === '/catalogo') {
               return (
-                <div key={item.to} className="group relative border-l border-white/10">
+                <div
+                  key={item.to}
+                  className="border-l border-white/10"
+                  onMouseEnter={() => setMegaMenuAbierto(true)}
+                >
                   <Link
                     to={item.to}
+                    onFocus={() => setMegaMenuAbierto(true)}
+                    onClick={() => setMegaMenuAbierto(false)}
+                    aria-expanded={megaMenuAbierto}
+                    aria-haspopup="true"
                     className={`flex items-center gap-1.5 px-4 py-3 text-[11px] uppercase tracking-[0.15em] ${
                       esActivo(item.to) ? 'text-white' : 'text-white/60 hover:text-white'
                     }`}
@@ -281,7 +355,9 @@ export function Header() {
                     {item.label}
                     <svg
                       aria-hidden="true"
-                      className="h-3 w-3 transition-transform duration-200 group-hover:rotate-180"
+                      className={`h-3 w-3 transition-transform duration-200 ${
+                        megaMenuAbierto ? 'rotate-180' : ''
+                      }`}
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -290,24 +366,6 @@ export function Header() {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                     </svg>
                   </Link>
-
-                  <div className="invisible absolute left-0 top-full z-50 max-h-[70vh] min-w-56 translate-y-1 overflow-y-auto border border-white/10 bg-neutral py-2 opacity-0 shadow-2xl transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-                    <Link
-                      to="/catalogo"
-                      className="block px-4 py-2 text-[11px] uppercase tracking-[0.15em] text-white/50 hover:bg-white/10 hover:text-white"
-                    >
-                      Ver todos
-                    </Link>
-                    {categorias.map((cat) => (
-                      <Link
-                        key={cat.id}
-                        to={`/catalogo?categoria=${encodeURIComponent(cat.slug)}`}
-                        className="block px-4 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white"
-                      >
-                        {cat.nombre}
-                      </Link>
-                    ))}
-                  </div>
                 </div>
               )
             }
@@ -324,6 +382,92 @@ export function Header() {
               </Link>
             )
           })}
+
+          {/* Mega-menú de Productos: panel a todo el ancho del header. */}
+          <div
+            aria-hidden={!megaMenuAbierto}
+            className={`absolute inset-x-0 top-full z-50 origin-top border-t border-white/10 bg-neutral text-neutral-content shadow-2xl transition-all duration-200 ease-out ${
+              megaMenuAbierto
+                ? 'visible translate-y-0 opacity-100'
+                : 'invisible -translate-y-2 pointer-events-none opacity-0'
+            }`}
+          >
+            <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,2fr)] lg:px-8">
+              <div className="flex flex-col justify-between gap-6">
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-white/45">
+                    Productos
+                  </p>
+                  <p className="mt-2 max-w-sm font-display text-2xl leading-tight text-white">
+                    Encontrá tu próximo look.
+                  </p>
+                  <p className="mt-2 max-w-sm text-sm text-white/55">
+                    Recorré todas las categorías o mirá las colecciones destacadas.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to="/catalogo"
+                    onClick={() => setMegaMenuAbierto(false)}
+                    className="inline-flex items-center justify-center bg-white px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-neutral transition hover:bg-white/85"
+                  >
+                    Ver todo el catálogo
+                  </Link>
+                  <Link
+                    to="/ofertas"
+                    onClick={() => setMegaMenuAbierto(false)}
+                    className="inline-flex items-center justify-center border border-white/20 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-white/80 transition hover:border-white/50 hover:text-white"
+                  >
+                    Ofertas
+                  </Link>
+                  <Link
+                    to="/outfits"
+                    onClick={() => setMegaMenuAbierto(false)}
+                    className="inline-flex items-center justify-center border border-white/20 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-white/80 transition hover:border-white/50 hover:text-white"
+                  >
+                    Outfits
+                  </Link>
+                </div>
+              </div>
+
+              <div className="columns-2 gap-x-8 [column-fill:_balance] sm:columns-3">
+                {bloquesCategorias.map((bloque, indice) => (
+                  <div
+                    key={`${bloque.titulo}-${indice}`}
+                    className="mb-7 break-inside-avoid last:mb-0"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
+                      {bloque.titulo}
+                    </p>
+                    <ul className="mt-3 space-y-1.5">
+                      {bloque.items.map((cat) => (
+                        <li key={cat.id}>
+                          <Link
+                            to={`/catalogo?categoria=${encodeURIComponent(cat.slug)}`}
+                            onClick={() => setMegaMenuAbierto(false)}
+                            className="group/item flex items-center justify-between gap-3 py-1 text-sm text-white/70 transition hover:text-white"
+                          >
+                            <span>{cat.nombre}</span>
+                            <svg
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition group-hover/item:translate-x-0 group-hover/item:opacity-60"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                            </svg>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </nav>
       </header>
 
@@ -553,7 +697,7 @@ export function Header() {
           Bolsa
           {count > 0 && (
             <span className="absolute top-2 right-[22%] rounded-full min-w-4 h-4 px-1 flex items-center justify-center text-[10px] bg-neutral text-neutral-content">
-              {count}
+              {count > 99 ? '99+' : count}
             </span>
           )}
         </button>

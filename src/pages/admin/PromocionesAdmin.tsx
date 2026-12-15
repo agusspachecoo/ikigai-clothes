@@ -9,7 +9,8 @@ import {
 } from '../../lib/adminApi'
 import type { Promocion } from '../../lib/promociones'
 import type { ProductoConStock } from '../../types/database'
-import { formatearPrecio, precioConDescuento } from '../../lib/precios'
+import { formatearPrecio, precioConDescuento, precioListaDesdeTransferencia } from '../../lib/precios'
+import { useTienda } from '../../context/tienda'
 import { useCierreModal } from '../../hooks/useCierreModal'
 
 interface EstadoModal {
@@ -177,7 +178,7 @@ export function PromocionesAdmin() {
                         {promo.tipo === 'pack'
                           ? `${promo.grupos[0]?.cantidad_requerida ?? 0} unidades por $${formatearPrecio(
                               promo.precio_fijo ?? 0,
-                            )}`
+                            )} por transferencia`
                           : `${promo.descuento_porcentaje ?? 0}% OFF en ${promo.grupos.length} grupos`}
                       </p>
                     </div>
@@ -253,6 +254,7 @@ function PromocionFormModal({
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }) {
+  const { descuento_transferencia } = useTienda()
   const [form, setForm] = useState<PromocionInput>(() =>
     promo
       ? aInput(promo)
@@ -449,18 +451,32 @@ function PromocionFormModal({
             </label>
 
             {form.tipo === 'pack' ? (
-              <label className="floating-label">
-                <span>Precio fijo del pack</span>
-                <input
-                  type="number"
-                  min="1"
-                  className="input input-bordered w-full border border-neutral-400 focus:border-black"
-                  value={form.precio_fijo ?? ''}
-                  onChange={(e) =>
-                    setForm({ ...form, precio_fijo: Number(e.target.value) || null })
-                  }
-                />
-              </label>
+              <div>
+                <label className="floating-label">
+                  <span>Precio fijo del pack (por transferencia)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    className="input input-bordered w-full border border-neutral-400 focus:border-black"
+                    value={form.precio_fijo ?? ''}
+                    onChange={(e) =>
+                      setForm({ ...form, precio_fijo: Number(e.target.value) || null })
+                    }
+                  />
+                </label>
+                {(form.precio_fijo ?? 0) > 0 && descuento_transferencia > 0 && (
+                  <p className="text-xs opacity-70 mt-1">
+                    Con tarjeta se cobra $
+                    {formatearPrecio(
+                      precioListaDesdeTransferencia(
+                        form.precio_fijo ?? 0,
+                        descuento_transferencia,
+                      ),
+                    )}
+                    .
+                  </p>
+                )}
+              </div>
             ) : (
               <label className="floating-label">
                 <span>Descuento (%)</span>

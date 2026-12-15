@@ -377,7 +377,11 @@ Deno.serve(async (req) => {
       )
     }
 
-    const resultadoPromociones = calcularPromociones(itemsResueltos, promociones)
+    const esTransferencia = metodo_pago === 'transferencia'
+    const resultadoPromociones = calcularPromociones(itemsResueltos, promociones, new Date(), {
+      esTransferencia,
+      descuentoTransferencia: pctTransferencia,
+    })
     const descuentoPromociones = resultadoPromociones.descuento
     const subtotalPostPromociones = Math.max(0, round2(subtotalReal - descuentoPromociones))
 
@@ -436,10 +440,18 @@ Deno.serve(async (req) => {
     // ---------------------------------------------------------------
     // PASO 5: descuento por transferencia, calculado acá.
     // ---------------------------------------------------------------
-    const descuentoTransferencia =
-      metodo_pago === 'transferencia'
-        ? round2(subtotalPostPromociones * pctTransferencia)
-        : 0
+    const baseDescuentoTransferencia = esTransferencia
+      ? Math.max(
+          0,
+          round2(
+            subtotalPostPromociones -
+              resultadoPromociones.montoPrecioFijoTransferencia,
+          ),
+        )
+      : 0
+    const descuentoTransferencia = esTransferencia
+      ? round2(baseDescuentoTransferencia * pctTransferencia)
+      : 0
 
     // ---------------------------------------------------------------
     // PASO 6: envío. Se recalcula el envío gratis contra la config.
