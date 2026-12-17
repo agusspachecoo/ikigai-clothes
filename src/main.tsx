@@ -11,6 +11,13 @@ import { instalarFallbackGlobalImagenes } from './lib/fallbackImagenes'
 
 instalarFallbackGlobalImagenes()
 
+if (
+  typeof window !== 'undefined' &&
+  !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+) {
+  document.documentElement.classList.add('reveal-enabled')
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

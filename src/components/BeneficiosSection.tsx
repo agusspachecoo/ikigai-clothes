@@ -67,7 +67,7 @@ const BENEFICIOS: Beneficio[] = [
 
 export function BeneficiosSection() {
   return (
-    <section className="bg-gray-100 py-12">
+    <section data-reveal className="bg-gray-100 py-12">
       <div className="container mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
         {BENEFICIOS.map((b) => (
           <div key={b.titulo}>

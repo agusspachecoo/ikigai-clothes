@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import type { OutfitConItems } from '../types/database'
 import { obtenerUrlImagen, IMAGEN_FALLBACK } from '../lib/imagenes'
 import { BuyOutfitModal } from './BuyOutfitModal'
+import { FlechasCarrusel } from './FlechasCarrusel'
+import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
 
 interface Props {
   outfits: OutfitConItems[]
@@ -66,6 +68,10 @@ export function OutfitCarousel({ outfits }: Props) {
   const [indiceSlide, setIndiceSlide] = useState(0)
   const [esMovil, setEsMovil] = useState(esPantallaMovil)
   const trackRef = useRef<HTMLDivElement | null>(null)
+  const { puedeAnterior, puedeSiguiente, desplazar } = useCarruselFlechas(
+    trackRef,
+    `${outfits.length}-${esMovil}`,
+  )
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
@@ -105,8 +111,19 @@ export function OutfitCarousel({ outfits }: Props) {
     setIndiceSlide(Math.max(0, indice))
   }
 
+  const moverCarrusel = (direccion: -1 | 1) => {
+    const track = trackRef.current
+    if (!track) return
+    const primero = track.children[0] as HTMLElement | undefined
+    const segundo = track.children[1] as HTMLElement | undefined
+    const stride =
+      primero && segundo ? segundo.offsetLeft - primero.offsetLeft : primero?.offsetWidth ?? 0
+    const paso = stride > 0 ? stride * tamanoVista : track.clientWidth
+    desplazar(direccion, paso)
+  }
+
   return (
-    <section className="py-12 md:py-20 bg-base-100 border-t border-base-300">
+    <section data-reveal className="py-12 md:py-20 bg-base-100 border-t border-base-300">
       <div className="max-w-[1600px] mx-auto px-3 sm:px-5">
         <div className="text-center mb-8 md:mb-10">
           <h2 className="text-2xl md:text-4xl font-bold">Compra el Conjunto (5% off)</h2>
@@ -119,42 +136,53 @@ export function OutfitCarousel({ outfits }: Props) {
 
         {outfits.length > 0 && (
           <>
-            <div
-              ref={trackRef}
-              onScroll={manejarScroll}
-              className="flex gap-4 md:gap-6 overflow-x-auto flex snap-x snap-mandatory scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 touch-pan-x overscroll-x-contain"
-            >
-              {outfits.map((o) => (
-                <div key={o.id} className="snap-start shrink-0 w-full md:w-[calc(25%_-_1rem)]">
-                  <button
-                    onClick={() => setOutfitSeleccionado(o)}
-                    aria-label={`Ver detalle del look ${o.nombre}`}
-                    className="relative block w-full aspect-[9/16] rounded-2xl overflow-hidden bg-neutral-100 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-                  >
-                    <OutfitCardImagen outfit={o} />
-                    <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+            <div className="relative">
+              <FlechasCarrusel
+                puedeAnterior={puedeAnterior}
+                puedeSiguiente={puedeSiguiente}
+                onAnterior={() => moverCarrusel(-1)}
+                onSiguiente={() => moverCarrusel(1)}
+                etiquetaAnterior="Ver outfits anteriores"
+                etiquetaSiguiente="Ver más outfits"
+              />
 
-                    <span className="absolute bottom-4 left-1/2 -translate-x-1/2 btn btn-circle btn-lg bg-sky-500 hover:bg-sky-400 border-0 text-white pointer-events-none">
-                      {ICONO_BOLSA}
-                    </span>
-                  </button>
+              <div
+                ref={trackRef}
+                onScroll={manejarScroll}
+                className="flex gap-4 md:gap-6 overflow-x-auto flex snap-x snap-mandatory scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 touch-pan-x overscroll-x-contain"
+              >
+                {outfits.map((o) => (
+                  <div key={o.id} className="snap-start shrink-0 w-full md:w-[calc(25%_-_1rem)]">
+                    <button
+                      onClick={() => setOutfitSeleccionado(o)}
+                      aria-label={`Ver detalle del look ${o.nombre}`}
+                      className="relative block w-full aspect-[9/16] rounded-2xl overflow-hidden bg-neutral-100 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                    >
+                      <OutfitCardImagen outfit={o} />
+                      <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
 
-                  <div className="pt-3 text-center">
-                    <h3 className="font-semibold text-sm md:text-base truncate">{o.nombre}</h3>
-                    <p className="text-sm text-base-content/60 mt-0.5">
-                      ${o.precio_combo.toLocaleString('es-AR')}
-                    </p>
-                    <p className="font-bold text-base-content mt-0.5">
-                      ${(o.precio_combo * 0.8).toLocaleString('es-AR')} {' '}
-                      <span className="text-xs font-medium opacity-60">por Transferencia</span>
-                    </p>
-                    <p className="inline-flex items-center gap-1.5 rounded-sm bg-green-100 text-green-800 px-2 py-1 text-xs font-semibold">
-                      <span aria-hidden="true">💳</span>
-                      6 cuotas de ${(o.precio_combo / 6).toLocaleString('es-AR')} sin interés
-                    </p>
+                      <span className="absolute bottom-4 left-1/2 -translate-x-1/2 btn btn-circle btn-lg bg-sky-500 hover:bg-sky-400 border-0 text-white pointer-events-none">
+                        {ICONO_BOLSA}
+                      </span>
+                    </button>
+
+                    <div className="pt-3 text-center">
+                      <h3 className="font-semibold text-sm md:text-base truncate">{o.nombre}</h3>
+                      <p className="text-sm text-base-content/60 mt-0.5">
+                        ${o.precio_combo.toLocaleString('es-AR')}
+                      </p>
+                      <p className="font-bold text-base-content mt-0.5">
+                        ${(o.precio_combo * 0.8).toLocaleString('es-AR')} {' '}
+                        <span className="text-xs font-medium opacity-60">por Transferencia</span>
+                      </p>
+                      <p className="inline-flex items-center gap-1.5 rounded-sm bg-green-100 text-green-800 px-2 py-1 text-xs font-semibold">
+                        <span aria-hidden="true">💳</span>
+                        6 cuotas de ${(o.precio_combo / 6).toLocaleString('es-AR')} sin interés
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             {totalPaginas > 1 && (

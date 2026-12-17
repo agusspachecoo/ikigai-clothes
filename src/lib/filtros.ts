@@ -14,6 +14,7 @@ export type OrdenCatalogo = (typeof ORDENES_CATALOGO)[number]['valor']
 export interface EstadoFiltros {
   orden: OrdenCatalogo
   talles: string[]
+  colores: string[]
   precioMin: number | null
   precioMax: number | null
   soloConStock: boolean
@@ -22,6 +23,7 @@ export interface EstadoFiltros {
 export const FILTROS_INICIALES: EstadoFiltros = {
   orden: 'nuevos',
   talles: [],
+  colores: [],
   precioMin: null,
   precioMax: null,
   soloConStock: false,
@@ -37,6 +39,7 @@ export function tallesDelCatalogo(productos: ProductoConStock[], orden?: string[
 export function hayFiltrosActivos(estado: EstadoFiltros): boolean {
   return (
     estado.talles.length > 0 ||
+    estado.colores.length > 0 ||
     estado.precioMin != null ||
     estado.precioMax != null ||
     estado.soloConStock

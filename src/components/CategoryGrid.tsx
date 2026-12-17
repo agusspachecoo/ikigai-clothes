@@ -12,6 +12,7 @@ function CategoriaCard({ categoria }: { categoria: Categoria }) {
 
   return (
     <Link
+      data-reveal
       to={link}
       className="group relative block aspect-[16/10] sm:aspect-[3/3] md:aspect-[4/3] overflow-hidden rounded-sm bg-white transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg border border-base-300/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
     >

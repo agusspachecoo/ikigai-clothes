@@ -44,7 +44,10 @@ vi.mock('./ImagenSegura', () => ({
   ),
 }))
 
-function producto(discountPercent = 0): ProductoConStock {
+function producto(
+  discountPercent = 0,
+  overrides: Partial<ProductoConStock> = {},
+): ProductoConStock {
   return {
     id: 'prod-1',
     nombre: 'Remera Test',
@@ -54,18 +57,23 @@ function producto(discountPercent = 0): ProductoConStock {
     precio_transferencia: 40000,
     discount_percent: discountPercent,
     imagenes: ['https://cdn.test/principal.webp'],
+    colores: [],
     activo: true,
     drop_id: null,
     created_at: '2026-01-01T00:00:00Z',
     variaciones_stock: [],
+    ...overrides,
   }
 }
 
-function renderModal(discountPercent = 0) {
+function renderModal(
+  discountPercent = 0,
+  overrides: Partial<ProductoConStock> = {},
+) {
   return render(
     <MemoryRouter>
       <ProductoFormModal
-        producto={producto(discountPercent)}
+        producto={producto(discountPercent, overrides)}
         categorias={['Remeras']}
         tallesSugeridos={['S', 'M']}
         onCerrar={() => undefined}
@@ -201,6 +209,38 @@ describe('ProductoFormModal: imágenes', () => {
     expect(mocks.guardarProducto).toHaveBeenCalledWith(
       expect.objectContaining({
         imagenes: ['https://cdn.test/principal.webp', 'https://cdn.test/tres.webp'],
+      }),
+    )
+  })
+})
+
+describe('ProductoFormModal: colores', () => {
+  it('precarga el color de una variante existente sin depender del grupo de modelo', () => {
+    renderModal(0, { colores: undefined, color_nombre: 'Negro', grupo_modelo: 'Remera Test' })
+
+    expect(boton('Quitar color Negro')).toBeInTheDocument()
+  })
+
+  it('permite agregar colores sin exigir grupo de modelo y los guarda normalizados', async () => {
+    renderModal()
+
+    const inputColor = screen.getByLabelText('Nuevo color')
+    fireEvent.change(inputColor, { target: { value: 'Azul' } })
+    fireEvent.click(boton('Agregar'))
+
+    fireEvent.change(inputColor, { target: { value: 'Beige, azul' } })
+    fireEvent.click(boton('Agregar'))
+
+    expect(boton('Quitar color Azul')).toBeInTheDocument()
+    expect(boton('Quitar color Beige')).toBeInTheDocument()
+
+    fireEvent.click(boton('Guardar producto'))
+
+    await vi.waitFor(() => expect(mocks.guardarProducto).toHaveBeenCalledTimes(1))
+    expect(mocks.guardarProducto).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colores: ['Azul', 'Beige'],
+        grupo_modelo: '',
       }),
     )
   })

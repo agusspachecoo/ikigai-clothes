@@ -16,6 +16,7 @@ export interface Producto {
   grupo_modelo?: string | null
   color_hex?: string | null
   color_nombre?: string | null
+  colores?: string[] | null
 }
 
 export interface Categoria {
@@ -210,6 +211,7 @@ export interface Banner {
   imagen_url: string
   imagen_mobile?: string | null
   titulo: string | null
+  texto_boton?: string | null
   link_url: string | null
   orden: number
   activo: boolean

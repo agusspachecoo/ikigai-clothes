@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { DROP_EMBED, filtrarDropsFuturos } from '../lib/drops'
+import { DROP_EMBED, filtrarProductosPublicables } from '../lib/drops'
 import type { ProductoConStock } from '../types/database'
 
 interface ResultadoTop {
@@ -16,10 +16,11 @@ async function cargarProductosPorIds(ids: string[]): Promise<ProductoConStock[]>
     const { data, error } = await supabase
       .from('productos')
       .select(`*, variaciones_stock(*), ${DROP_EMBED}`)
+      .eq('activo', true)
       .in('id', unicos.slice(i, i + 100))
 
     if (error) continue
-    for (const p of filtrarDropsFuturos((data ?? []) as ProductoConStock[])) {
+    for (const p of filtrarProductosPublicables((data ?? []) as ProductoConStock[])) {
       mapa.set(p.id, p)
     }
   }
@@ -35,7 +36,7 @@ async function crearFallback(limit: number): Promise<ProductoConStock[]> {
     .order('created_at', { ascending: false })
     .limit(limit)
 
-  return filtrarDropsFuturos((data ?? []) as ProductoConStock[])
+  return filtrarProductosPublicables((data ?? []) as ProductoConStock[])
 }
 
 async function completarConRecientes(
@@ -56,7 +57,7 @@ async function completarConRecientes(
       .order('created_at', { ascending: false })
       .limit(faltantes)
 
-    completados = [...actuales, ...filtrarDropsFuturos((data ?? []) as ProductoConStock[])]
+    completados = [...actuales, ...filtrarProductosPublicables((data ?? []) as ProductoConStock[])]
   } else {
     completados = await crearFallback(limit)
   }
@@ -118,7 +119,7 @@ export function useDescuentos(limit = 8): ResultadoTop {
         .limit(limit)
 
       if (!cancelled) {
-        setProductos(filtrarDropsFuturos((data ?? []) as ProductoConStock[]))
+        setProductos(filtrarProductosPublicables((data ?? []) as ProductoConStock[]))
         setLoading(false)
       }
     }

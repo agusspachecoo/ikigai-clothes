@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { DROP_EMBED, esDropFuturo, filtrarDropsFuturos } from '../lib/drops'
+import { DROP_EMBED, esDropFuturo, esProductoPublicable, filtrarProductosPublicables } from '../lib/drops'
 import type { DropResumen, ProductoConStock } from '../types/database'
 
 export interface VarianteColorProducto {
@@ -101,9 +101,9 @@ export function useProductos(options: UseProductosOptions = {}): UseProductosRes
         if (err) {
           setError(err.message)
         } else {
-          // La tabla trae TODOS los productos activos; descartamos los de drops
-          // futuros y los volvemos a agregar enmascarados vía el RPC.
-          const reales = filtrarDropsFuturos((data ?? []) as ProductoConStock[])
+          // La tabla trae TODOS los productos activos; descartamos los de
+          // drops futuros/desactivados. Los futuros vuelven enmascarados por RPC.
+          const reales = filtrarProductosPublicables((data ?? []) as ProductoConStock[])
           const descartados = (data?.length ?? 0) - reales.length
           setProductos([...reales, ...pendientes])
           setTotal(Math.max(0, (count ?? 0) - descartados + pendientes.length))
@@ -140,9 +140,13 @@ export function useProducto(id: string | null) {
       if (!cancelled) {
         const encontrado = data as ProductoConStock | null
         if (err) setError(err.message)
-        else if (encontrado && esDropFuturo(encontrado)) {
-          // Enlace directo a un producto de un drop aún no lanzado: no se revela.
-          setError('Este producto forma parte de un próximo lanzamiento.')
+        else if (encontrado && !esProductoPublicable(encontrado)) {
+          // Enlace directo a un producto de un drop futuro o desactivado.
+          setError(
+            esDropFuturo(encontrado)
+              ? 'Este producto forma parte de un próximo lanzamiento.'
+              : 'Este producto no está disponible.',
+          )
         } else setProducto(encontrado)
         setLoading(false)
       }
@@ -197,10 +201,7 @@ export function useVariantesColor(
       }
 
       const filas = (data ?? []) as FilaVariante[]
-      const visibles = filas.filter((fila) => {
-        const drop = Array.isArray(fila.drop) ? fila.drop[0] : fila.drop
-        return !esDropFuturo({ drop: drop ?? null })
-      })
+      const visibles = filtrarProductosPublicables(filas)
 
       setEstado({
         clave,

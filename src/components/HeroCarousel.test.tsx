@@ -89,6 +89,29 @@ describe('HeroCarousel', () => {
     expect(screen.getByLabelText('Ir al slide 2').className).toContain('w-6')
   })
 
+  it('usa el texto personalizado del botón y cae en "Ver catálogo" si está vacío', async () => {
+    vi.mocked(getBannersPublic).mockResolvedValue({
+      data: [
+        { ...BANNERS[0], texto_boton: 'Comprar ahora' },
+        { ...BANNERS[1], texto_boton: '   ' },
+      ],
+      error: null,
+    })
+
+    renderHero()
+
+    await screen.findByRole('img', { name: 'Banner real' })
+
+    expect(screen.getByRole('link', { name: 'Comprar ahora' })).toHaveAttribute(
+      'href',
+      '/catalogo',
+    )
+    expect(screen.getByRole('link', { name: 'Ver catálogo' })).toHaveAttribute(
+      'href',
+      '/outfits',
+    )
+  })
+
   it('usa el placeholder local cuando la primera imagen falla', async () => {
     vi.mocked(getBannersPublic).mockResolvedValue({ data: BANNERS, error: null })
 

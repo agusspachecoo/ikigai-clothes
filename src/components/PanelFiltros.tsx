@@ -1,6 +1,7 @@
 import { formatearPrecio } from '../lib/precios'
 import { FILTROS_INICIALES, hayFiltrosActivos, type EstadoFiltros } from '../lib/filtros'
 import { ordenarTalles } from '../lib/talles'
+import { coloresDelCatalogo, colorHex, colorEsClaro } from '../lib/colores'
 import { useTalles } from '../hooks/useTalles'
 import type { ProductoConStock } from '../types/database'
 import type { Categoria } from '../types/database'
@@ -44,6 +45,15 @@ export function PanelFiltros({
     })
   }
 
+  function alternarColor(color: string) {
+    onChange({
+      ...estado,
+      colores: estado.colores.includes(color)
+        ? estado.colores.filter((c) => c !== color)
+        : [...estado.colores, color],
+    })
+  }
+
   const talles = new Set<string>()
   for (const p of productos) {
     for (const v of p.variaciones_stock) {
@@ -54,6 +64,7 @@ export function PanelFiltros({
   }
 
   const tallesOrdenados = ordenarTalles([...talles], ordenTalles)
+  const coloresDisponibles = coloresDelCatalogo(productos)
 
   return (
     <div className="space-y-6">
@@ -109,6 +120,37 @@ export function PanelFiltros({
                 >
                   {cat.nombre}
                 </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {coloresDisponibles.length > 0 && (
+        <div>
+          <p className="text-xs uppercase tracking-widest opacity-50 mb-2">Color</p>
+          <div className="flex flex-wrap gap-3">
+            {coloresDisponibles.map((color) => {
+              const activo = estado.colores.includes(color)
+              const hex = colorHex(color)
+              const claro = colorEsClaro(hex)
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => alternarColor(color)}
+                  aria-pressed={activo}
+                  aria-label={color}
+                  title={color}
+                  style={{ backgroundColor: hex }}
+                  className={`h-8 w-8 rounded-full border transition-all ${
+                    claro ? 'border-black/25' : 'border-black/10'
+                  } ${
+                    activo
+                      ? 'ring-2 ring-neutral ring-offset-2 ring-offset-base-100'
+                      : 'hover:scale-110'
+                  }`}
+                />
               )
             })}
           </div>

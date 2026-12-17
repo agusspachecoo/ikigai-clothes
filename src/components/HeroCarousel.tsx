@@ -223,7 +223,7 @@ export function HeroCarousel() {
                     to={banner.link_url}
                     className="btn btn-sm md:btn-md mt-3 border border-white/50 bg-white/15 backdrop-blur-sm text-white hover:bg-white hover:text-neutral transition-colors pointer-events-auto"
                   >
-                    Ver catálogo
+                    {banner.texto_boton?.trim() || 'Ver catálogo'}
                   </Link>
                 )}
               </div>

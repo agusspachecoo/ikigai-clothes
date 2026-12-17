@@ -63,7 +63,8 @@ export function ProductosAdmin() {
       (!busqueda ||
         (p.sku ?? '').toLowerCase().includes(busqueda.toLowerCase()) ||
         p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-        p.categoria.toLowerCase().includes(busqueda.toLowerCase())),
+        p.categoria.toLowerCase().includes(busqueda.toLowerCase()) ||
+        (p.colores ?? []).some((color) => color.toLowerCase().includes(busqueda.toLowerCase()))),
   )
 
   const gruposModelo = useMemo(

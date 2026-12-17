@@ -17,9 +17,9 @@ import { HeroCarousel } from '../components/HeroCarousel'
 import { PromocionBanner } from '../components/PromocionBanner'
 import { useSeo } from '../hooks/useSeo'
 
-const LIMITE_ULTIMOS = 10
+const LIMITE_ULTIMOS = 12
 // Se piden más productos de los que se muestran para poder descartar los que
-// ya aparecen en Ofertas, Más Vendidos o en el drop y aun así completar 10.
+// ya aparecen en Ofertas, Más Vendidos o en el drop y aun así completar 12.
 const LIMITE_CONSULTA_ULTIMOS = 40
 
 export function Home() {
@@ -92,7 +92,7 @@ export function Home() {
         <section className="py-12 md:py-16 w-full">
           {/* Mismo contenedor que el catálogo para que las tarjetas midan igual */}
           <div className="max-w-[1600px] mx-auto px-3 sm:px-5">
-            <div className="flex items-end justify-between gap-4 mb-6">
+            <div data-reveal className="flex items-end justify-between gap-4 mb-6">
               <div>
                 <p className="text-xs font-semibold tracking-[0.25em] uppercase opacity-60 mb-1">
                   Recién llegados

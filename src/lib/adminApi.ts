@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { slugify } from './categorias'
+import { normalizarColores } from './colores'
 import { convertirHEICaJPEG, esHEIC } from './heic'
 import type { ProductoConStock, OutfitConItems, Orden, OrdenItem, Resena } from '../types/database'
 import type { Promocion } from './promociones'
@@ -226,6 +227,7 @@ export interface ProductoInput {
   grupo_modelo?: string | null
   color_hex?: string | null
   color_nombre?: string | null
+  colores?: string[]
 }
 
 export async function guardarProducto(input: ProductoInput) {
@@ -248,6 +250,7 @@ export async function guardarProducto(input: ProductoInput) {
     grupo_modelo: grupoModelo,
     color_hex: grupoModelo ? input.color_hex?.trim() || null : null,
     color_nombre: grupoModelo ? input.color_nombre?.trim() || null : null,
+    ...(input.colores !== undefined ? { colores: normalizarColores(input.colores) } : {}),
   }
 
   let productoId = input.id ?? ''
@@ -771,6 +774,8 @@ export interface BannerInput {
   /** Versión vertical para mobile. Si queda vacía se usa imagen_url. */
   imagen_mobile?: string | null
   titulo?: string | null
+  /** Texto del botón CTA. Vacío usa "Ver catálogo". */
+  texto_boton?: string | null
   link_url?: string | null
 }
 
@@ -803,6 +808,7 @@ export async function guardarBanners(items: BannerInput[]) {
     imagen_url: item.imagen_url.trim(),
     imagen_mobile: item.imagen_mobile?.trim() || null,
     titulo: item.titulo?.trim() || null,
+    texto_boton: item.texto_boton?.trim() || null,
     link_url: item.link_url?.trim() || null,
     orden,
     activo: true,

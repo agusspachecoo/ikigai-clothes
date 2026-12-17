@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer'
 import { AuthModal } from '../components/AuthModal'
 import { WhatsAppButton } from '../components/WhatsAppButton'
 import { BannerCookies } from '../components/BannerCookies'
+import { ScrollReveal } from '../components/ScrollReveal'
 import { Analytics } from '../components/Analytics'
 import { useAuth } from '../context/auth'
 
@@ -41,6 +42,7 @@ export function StoreLayout() {
 
   return (
     <div className="min-h-screen bg-base-200 flex flex-col">
+      <ScrollReveal />
       <Header />
 
       <main className="flex-1 pb-14 lg:pb-0">

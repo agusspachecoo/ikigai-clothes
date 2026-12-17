@@ -73,7 +73,11 @@ export function ReviewsSection() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
         {resenas.map((r, i) => (
-          <div key={r.id} className="animate-fade-in-up" style={{ animationDelay: `${i * 80}ms` }}>
+          <div
+            key={r.id}
+            data-reveal
+            style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }}
+          >
             <Tarjeta resena={r} />
           </div>
         ))}

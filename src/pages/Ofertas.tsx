@@ -120,6 +120,7 @@ export function Ofertas() {
               return (
                 <article
                   key={promo.id}
+                  data-reveal
                   className={`flex h-full flex-col justify-between gap-4 rounded-xl border p-4 transition-colors ${
                     seleccionada
                       ? 'border-emerald-700 bg-emerald-50'

@@ -122,6 +122,7 @@ export function Catalogo() {
     descuentos,
     orden: filtros.orden,
     talles: filtros.talles,
+    colores: filtros.colores,
     precioMin: filtros.precioMin,
     precioMax: filtros.precioMax,
     soloConStock: filtros.soloConStock,

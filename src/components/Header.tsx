@@ -69,6 +69,63 @@ const NAV_ITEMS = [
   { to: '/contacto', label: 'Contacto' },
 ]
 
+type IconoAdbar = 'porcentaje' | 'camion' | 'tarjeta'
+
+function IconoBarra({ tipo }: { tipo: IconoAdbar }) {
+  if (tipo === 'tarjeta') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="h-3.5 w-3.5 shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"
+        />
+      </svg>
+    )
+  }
+
+  if (tipo === 'camion') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="h-3.5 w-3.5 shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"
+        />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5 shrink-0"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 5L5 19" />
+      <circle cx="7.5" cy="7.5" r="2" />
+      <circle cx="16.5" cy="16.5" r="2" />
+    </svg>
+  )
+}
+
 export function Header() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -112,13 +169,22 @@ export function Header() {
 
   const porcentajeDescuento = descuento_transferencia ? Math.round(descuento_transferencia * 100) : 20
 
-  const mensajes = [
-    `${porcentajeDescuento}% OFF pagando por transferencia`,
-    umbral_envio_gratis > 0
-      ? `Envío gratis desde $${formatearPrecio(umbral_envio_gratis)}`
-      : 'Envíos a todo el país',
-    `${cuotas_sin_interes} cuotas sin interés`,
-    'Envíos a todo el país · Retiro en showroom',
+  const mensajes: { texto: string; icono: IconoAdbar }[] = [
+    {
+      texto: `${cuotas_sin_interes} cuotas sin interés`,
+      icono: 'tarjeta',
+    },
+    {
+      texto: `${porcentajeDescuento}% OFF pagando por transferencia`,
+      icono: 'porcentaje',
+    },
+    {
+      texto:
+        umbral_envio_gratis > 0
+          ? `Envío gratis desde $${formatearPrecio(umbral_envio_gratis)}`
+          : 'Envíos a todo el país · Retiro en showroom',
+      icono: 'camion',
+    },
   ]
 
   function esActivo(path: string) {
@@ -153,7 +219,7 @@ export function Header() {
       `}</style>
 
       {/* ────────── ADBAR (Marquee fluido con animación garantizada) ────────── */}
-      <div className="relative w-full bg-adbar text-adbar-content h-6 flex items-center overflow-hidden">
+      <div className="relative w-full bg-adbar text-adbar-content h-7 flex items-center overflow-hidden">
         <div className="animate-ikigai-marquee">
           {[0, 1, 2].map((copia) => (
             <ul
@@ -164,10 +230,11 @@ export function Header() {
               {mensajes.map((mensaje, idx) => (
                 <li
                   key={`${copia}-${idx}`}
-                  className="flex items-center gap-6 px-6 text-[11px] font-bold uppercase tracking-[0.15em] whitespace-nowrap md:text-xs"
+                  className="flex items-center gap-2.5 px-6 text-[11px] font-bold uppercase tracking-[0.15em] whitespace-nowrap md:text-xs"
                 >
-                  {mensaje}
-                  <span aria-hidden="true" className="opacity-40">
+                  <IconoBarra tipo={mensaje.icono} />
+                  <span>{mensaje.texto}</span>
+                  <span aria-hidden="true" className="ml-3.5 opacity-40">
                     ✦
                   </span>
                 </li>
@@ -179,7 +246,7 @@ export function Header() {
 
       {/* ────────── HEADER ────────── */}
       <header className="sticky top-0 z-40 w-full bg-neutral text-neutral-content">
-        <div className="relative flex items-center justify-between h-16 md:h-20 px-4 gap-3">
+        <div className="relative flex items-center justify-between h-20 md:h-24 px-4 gap-3">
           {/* Izquierda: Buscador en desktop */}
           <div className="flex items-center gap-2 z-10 w-1/4">
             <div className="hidden lg:block w-full max-w-xs">
@@ -207,7 +274,7 @@ export function Header() {
                 onError={(e) => {
                   ;(e.currentTarget as HTMLElement).style.display = 'none'
                 }}
-                className="h-14 md:h-16 w-auto max-w-[180px] md:max-w-[200px] object-contain cursor-pointer"
+                className="h-16 md:h-20 w-auto max-w-[230px] md:max-w-[270px] object-contain cursor-pointer"
               />
             </Link>
           </div>

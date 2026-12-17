@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import type { ComunidadFoto } from '../types/database'
 import { ImagenSegura } from './ImagenSegura'
 import { useSwipe } from '../hooks/useSwipe'
+import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
+import { FlechasCarrusel } from './FlechasCarrusel'
 
 const NOMBRE_USUARIOS = [
   '@lucas.fit',
@@ -38,6 +40,10 @@ export function CommunitySection() {
   const [fotos, setFotos] = useState<FotoDisplay[]>([])
   const [cargado, setCargado] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const { puedeAnterior, puedeSiguiente, desplazar } = useCarruselFlechas(
+    carouselRef,
+    fotos.length,
+  )
 
   useEffect(() => {
     let activo = true
@@ -141,40 +147,51 @@ export function CommunitySection() {
           Nuestra Comunidad Vistiendo Ikigai!
         </h2>
 
-        <div
-          ref={carouselRef}
-          className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-3 scrollbar-thin-ikigai touch-pan-x overscroll-x-contain"
-        >
-          {fotos.map((foto, i) => (
-            <div
-              key={foto.id}
-              className="snap-center shrink-0 w-40 md:w-44 aspect-[9/16] rounded-sm overflow-hidden bg-base-200 border border-base-300/60 relative group"
-            >
-              <button
-                type="button"
-                aria-label={`Ver foto ampliada de ${foto.autor}`}
-                onClick={() => setLightboxIndex(i)}
-                className="w-full h-full block relative cursor-pointer"
+        <div className="relative">
+          <FlechasCarrusel
+            puedeAnterior={puedeAnterior}
+            puedeSiguiente={puedeSiguiente}
+            onAnterior={() => desplazar(-1)}
+            onSiguiente={() => desplazar(1)}
+            etiquetaAnterior="Ver fotos anteriores de la comunidad"
+            etiquetaSiguiente="Ver más fotos de la comunidad"
+          />
+
+          <div
+            ref={carouselRef}
+            className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-3 scrollbar-thin-ikigai touch-pan-x overscroll-x-contain"
+          >
+            {fotos.map((foto, i) => (
+              <div
+                key={foto.id}
+                className="snap-center shrink-0 w-40 md:w-44 aspect-[9/16] rounded-sm overflow-hidden bg-base-200 border border-base-300/60 relative group"
               >
-                <ImagenSegura
-                  src={foto.img}
-                  carpeta="comunidad"
-                  alt={
-                    foto.handle
-                      ? `Look de la comunidad de ${foto.autor} (${foto.handle})`
-                      : `Look de la comunidad de ${foto.autor}`
-                  }
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  loading="eager"
-                  decoding="async"
-                />
-                <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
-                <span className="absolute bottom-2 left-2 text-white text-xs font-semibold drop-shadow">
-                  {foto.autor}
-                </span>
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  aria-label={`Ver foto ampliada de ${foto.autor}`}
+                  onClick={() => setLightboxIndex(i)}
+                  className="w-full h-full block relative cursor-pointer"
+                >
+                  <ImagenSegura
+                    src={foto.img}
+                    carpeta="comunidad"
+                    alt={
+                      foto.handle
+                        ? `Look de la comunidad de ${foto.autor} (${foto.handle})`
+                        : `Look de la comunidad de ${foto.autor}`
+                    }
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
+                  <span className="absolute bottom-2 left-2 text-white text-xs font-semibold drop-shadow">
+                    {foto.autor}
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

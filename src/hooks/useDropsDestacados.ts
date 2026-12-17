@@ -23,6 +23,7 @@ async function cargarProductos(dropId: string): Promise<ProductoConStock[]> {
     .from('productos')
     .select('*, variaciones_stock(*)')
     .eq('drop_id', dropId)
+    .eq('activo', true)
     .order('created_at', { ascending: true })
   return (data ?? []) as ProductoConStock[]
 }

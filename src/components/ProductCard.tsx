@@ -22,7 +22,7 @@ export function ProductCard({
   // Producto de un drop futuro: se muestra difuminado, sin precio y sin enlace.
   if (producto.bloqueado) {
     return (
-      <div className="relative flex h-full flex-col bg-base-100">
+      <div data-reveal className="relative flex h-full flex-col bg-base-100">
         <div className="flex grow flex-col">
           <figure className="w-full aspect-[3/4] relative bg-neutral-100 m-0 p-0 overflow-hidden shrink-0">
             {producto.imagenes[0] && (
@@ -81,7 +81,7 @@ export function ProductCard({
   const sinStock = stockTotal <= 0
 
   return (
-    <div className="group relative flex h-full flex-col bg-base-100 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_20px_40px_-20px_rgba(17,17,17,0.45)]">
+    <div data-reveal className="group relative flex h-full flex-col bg-base-100 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_20px_40px_-20px_rgba(17,17,17,0.45)]">
       {/* Toda la tarjeta es un enlace al detalle del producto. Crece para que
           todas las tarjetas midan lo mismo y el botón quede alineado abajo. */}
       <Link

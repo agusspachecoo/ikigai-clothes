@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useProductos } from './useProductos'
 import { precioConDescuento } from '../lib/precios'
 import { stockDeTalle, tieneStock } from '../lib/talles'
+import { productoCoincideColor } from '../lib/colores'
 import type { OrdenCatalogo } from '../lib/filtros'
 import type { ProductoConStock } from '../types/database'
 
@@ -12,13 +13,14 @@ export interface FiltrosCatalogo {
   descuentos?: boolean
   orden?: OrdenCatalogo
   talles?: string[]
+  colores?: string[]
   precioMin?: number | null
   precioMax?: number | null
   soloConStock?: boolean
   productoIds?: string[]
 }
 
-const POR_PAGINA = 12
+const POR_PAGINA = 24
 
 function precioFinal(p: ProductoConStock) {
   return precioConDescuento(p.precio, p.discount_percent)
@@ -57,6 +59,7 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
   const [visibles, setVisibles] = useState(POR_PAGINA)
 
   const talles = useMemo(() => filtros.talles ?? [], [filtros.talles])
+  const coloresSel = useMemo(() => filtros.colores ?? [], [filtros.colores])
   const categoriasSel = useMemo(() => filtros.categorias ?? [], [filtros.categorias])
   const orden = filtros.orden ?? 'nuevos'
 
@@ -67,6 +70,7 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
     filtros.descuentos,
     orden,
     talles,
+    coloresSel,
     filtros.precioMin,
     filtros.precioMax,
     filtros.soloConStock,
@@ -99,6 +103,10 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
       lista = lista.filter((p) => talles.some((t) => stockDeTalle(p.variaciones_stock, t) > 0))
     }
 
+    if (coloresSel.length > 0) {
+      lista = lista.filter((p) => productoCoincideColor(p, coloresSel))
+    }
+
     if (filtros.precioMin != null) {
       lista = lista.filter((p) => precioFinal(p) >= filtros.precioMin!)
     }
@@ -111,7 +119,7 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
     const ordenados = [...ordenar(conStock, orden), ...ordenar(sinStock, orden)]
 
     return [...ordenados, ...bloqueados]
-  }, [productos, filtros.soloConStock, talles, categoriasSel, filtros.categoria, orden, filtros.precioMin, filtros.precioMax, filtros.productoIds])
+  }, [productos, filtros.soloConStock, talles, coloresSel, categoriasSel, filtros.categoria, orden, filtros.precioMin, filtros.precioMax, filtros.productoIds])
 
   const visiblesEnPantalla = filtrados.slice(0, visibles)
   const hayMas = visiblesEnPantalla.length < filtrados.length

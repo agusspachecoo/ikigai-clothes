@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ProductCard } from './ProductCard'
+import { FlechasCarrusel } from './FlechasCarrusel'
 import { ImagenSegura } from './ImagenSegura'
 import { useCountdown } from '../hooks/useCountdown'
+import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
 import type { DropVista } from '../hooks/useDropsDestacados'
+
+// Ancho de cada tarjeta: ~2 en mobile, ~3 en tablet y 5 visibles en desktop.
+const ITEM_CLS =
+  'shrink-0 snap-start w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
 
 function BloqueTiempo({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   return (
@@ -57,7 +63,7 @@ function TarjetaBloqueada({ imagen, revelado }: { imagen: string | null; revelad
   )
 
   return revelado ? (
-    <Link to="/catalogo" aria-label="Ver los productos ya disponibles">
+    <Link to="/catalogo" aria-label="Ver los productos ya disponibles" className="block">
       {contenido}
     </Link>
   ) : (
@@ -80,6 +86,11 @@ export function DropSection({ vista, onRevelar }: Props) {
   const cuenta = useCountdown(drop.fecha_lanzamiento)
   const revelado = lanzado || cuenta.terminado
   const avisadoRef = useRef(false)
+  const pistaRef = useRef<HTMLDivElement>(null)
+  const { puedeAnterior, puedeSiguiente, desplazar } = useCarruselFlechas(
+    pistaRef,
+    productos.length + previews.length,
+  )
 
   useEffect(() => {
     if (!revelado || lanzado || avisadoRef.current) return
@@ -90,7 +101,22 @@ export function DropSection({ vista, onRevelar }: Props) {
   }, [revelado, lanzado, onRevelar])
 
   const hayCards = productos.length > 0 || previews.length > 0
-  if (!hayCards) return null
+  if (!drop.activo || !hayCards) return null
+
+  const tarjetas = revelado
+    ? productos.length > 0
+      ? productos.map((p) => ({
+          key: `producto-${p.id}`,
+          contenido: <ProductCard producto={p} />,
+        }))
+      : previews.map((p) => ({
+          key: `preview-${p.producto_id}`,
+          contenido: <TarjetaBloqueada imagen={p.imagen} revelado />,
+        }))
+    : previews.map((p) => ({
+        key: `preview-${p.producto_id}`,
+        contenido: <TarjetaBloqueada imagen={p.imagen} revelado={false} />,
+      }))
 
   return (
     <section className="py-10 md:py-14 w-full">
@@ -126,16 +152,29 @@ export function DropSection({ vista, onRevelar }: Props) {
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-5">
-          {revelado
-            ? productos.length > 0
-              ? productos.map((p) => <ProductCard key={p.id} producto={p} />)
-              : previews.map((p) => (
-                  <TarjetaBloqueada key={p.producto_id} imagen={p.imagen} revelado />
-                ))
-            : previews.map((p) => (
-                <TarjetaBloqueada key={p.producto_id} imagen={p.imagen} revelado={false} />
-              ))}
+        <div className="relative mt-6">
+          <FlechasCarrusel
+            puedeAnterior={puedeAnterior}
+            puedeSiguiente={puedeSiguiente}
+            onAnterior={() => desplazar(-1)}
+            onSiguiente={() => desplazar(1)}
+            etiquetaAnterior="Ver productos anteriores del drop"
+            etiquetaSiguiente="Ver más productos del drop"
+          />
+
+          <div
+            ref={pistaRef}
+            role="list"
+            aria-label={`Productos destacados del drop ${drop.titulo}`}
+            tabIndex={0}
+            className="no-scrollbar flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 touch-pan-x overscroll-x-contain sm:gap-4"
+          >
+            {tarjetas.map((tarjeta) => (
+              <div key={tarjeta.key} role="listitem" className={ITEM_CLS}>
+                {tarjeta.contenido}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

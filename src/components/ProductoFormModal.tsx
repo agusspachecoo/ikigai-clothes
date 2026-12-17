@@ -4,6 +4,7 @@ import { guardarProducto } from '../lib/adminApi'
 import { ImageUploader } from './ImageUploader'
 import { ImagenSegura } from './ImagenSegura'
 import { ordenarTalles } from '../lib/talles'
+import { COLORES_SUGERIDOS, normalizarColores } from '../lib/colores'
 import { useCierreModal } from '../hooks/useCierreModal'
 import { useTienda } from '../context/tienda'
 import {
@@ -69,6 +70,7 @@ interface FormState {
   grupo_modelo: string
   color_hex: string
   color_nombre: string
+  colores: string[]
 }
 
 function crearForm(
@@ -93,6 +95,7 @@ function crearForm(
       grupo_modelo: '',
       color_hex: '#000000',
       color_nombre: '',
+      colores: [],
     }
   }
 
@@ -130,6 +133,9 @@ function crearForm(
     grupo_modelo: producto.grupo_modelo ?? '',
     color_hex: colorHexValido(producto.color_hex),
     color_nombre: producto.color_nombre ?? '',
+    colores: normalizarColores(
+      producto.colores ?? (producto.color_nombre ? [producto.color_nombre] : []),
+    ),
   }
 }
 
@@ -159,6 +165,7 @@ export function ProductoFormModal({
   )
   const [guardando, setGuardando] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [nuevoColor, setNuevoColor] = useState('')
   useCierreModal(true, onCerrar)
 
   const descuentoPromocional = clampDescuento(form.discount_percent)
@@ -225,6 +232,17 @@ export function ProductoFormModal({
     })
   }
 
+  function agregarColores(valor: string) {
+    const nuevos = normalizarColores(valor)
+    if (nuevos.length === 0) return
+    setForm((f) => ({ ...f, colores: normalizarColores([...f.colores, ...nuevos]) }))
+    setNuevoColor('')
+  }
+
+  function quitarColor(color: string) {
+    setForm((f) => ({ ...f, colores: f.colores.filter((c) => c !== color) }))
+  }
+
   function agregarImagenes(urls: string[]) {
     if (!urls.length) return
     setForm((f) => {
@@ -282,6 +300,8 @@ export function ProductoFormModal({
       return
     }
 
+    const colorNombreFinal = form.color_nombre.trim() || form.colores[0] || ''
+
     setGuardando(true)
     const res = await guardarProducto({
       id: form.id,
@@ -297,7 +317,8 @@ export function ProductoFormModal({
       drop_id: form.drop_id,
       grupo_modelo: form.grupo_modelo,
       color_hex: form.color_hex,
-      color_nombre: form.color_nombre,
+      color_nombre: colorNombreFinal,
+      colores: form.colores,
       talles: form.talles.map((t) => ({
         talle: t.talle,
         stock_disponible: Number(t.stock_disponible) || 0,
@@ -399,7 +420,70 @@ export function ProductoFormModal({
             </div>
           </SeccionForm>
 
-          {/* Bloque 2: Agrupación por color/modelo. Cada color es un producto
+          {/* Bloque 2: Colores del producto para el filtro del catálogo. */}
+          <SeccionForm titulo="Colores de la prenda">
+            <p className="text-xs text-neutral-600 font-medium mb-3">
+              Agregá uno o varios colores. Se usan para el filtro del catálogo y no
+              dependen del grupo de modelo.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                list="colores-producto"
+                className={INPUT_CLS}
+                placeholder="Ej: Negro, Beige, Azul lavado"
+                aria-label="Nuevo color"
+                value={nuevoColor}
+                onChange={(e) => setNuevoColor(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault()
+                    agregarColores(nuevoColor)
+                  }
+                }}
+                onBlur={() => {
+                  if (nuevoColor.trim()) agregarColores(nuevoColor)
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline border-2 font-bold shrink-0"
+                onClick={() => agregarColores(nuevoColor)}
+                disabled={!nuevoColor.trim()}
+              >
+                Agregar
+              </button>
+              <datalist id="colores-producto">
+                {COLORES_SUGERIDOS.map((color) => (
+                  <option key={color} value={color} />
+                ))}
+              </datalist>
+            </div>
+
+            {form.colores.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                {form.colores.map((color) => (
+                  <span
+                    key={color}
+                    className="inline-flex items-center gap-1.5 rounded-full border-2 border-neutral-300 bg-neutral-50 px-3 py-1 text-xs font-bold text-neutral-800"
+                  >
+                    {color}
+                    <button
+                      type="button"
+                      onClick={() => quitarColor(color)}
+                      aria-label={`Quitar color ${color}`}
+                      className="text-neutral-500 hover:text-error"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </SeccionForm>
+
+          {/* Bloque 3: Agrupación por color/modelo. Cada color es un producto
               independiente; el grupo solo los enlaza en la ficha. */}
           <SeccionForm titulo="Variante de color / Modelo agrupado (opcional)">
             <p className="text-xs text-neutral-600 font-medium mb-3">
@@ -434,21 +518,10 @@ export function ProductoFormModal({
                   onChange={(e) => setField('color_hex', e.target.value)}
                 />
               </label>
-
-              <label className={`${LABEL_CLS} sm:col-span-2`}>
-                Nombre del color
-                <input
-                  type="text"
-                  className={INPUT_CLS}
-                  placeholder="Ej: Negro, Beige, Azul lavado"
-                  value={form.color_nombre}
-                  onChange={(e) => setField('color_nombre', e.target.value)}
-                />
-              </label>
             </div>
           </SeccionForm>
 
-          {/* Bloque 3: Precios. Los inputs muestran los importes finales
+          {/* Bloque 4: Precios. Los inputs muestran los importes finales
               (con el OFF aplicado); al guardar se invierte el OFF. */}
           <SeccionForm titulo="Precios y Descuentos">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-neutral-100 p-4 rounded-xl border-2 border-neutral-300">
@@ -553,7 +626,7 @@ export function ProductoFormModal({
             </div>
           </SeccionForm>
 
-          {/* Bloque 4: Imágenes. Un único uploader para 1 o varias; la
+          {/* Bloque 5: Imágenes. Un único uploader para 1 o varias; la
               posición 0 del array sigue siendo la imagen principal. */}
           <SeccionForm titulo="Imágenes">
             <p className="text-xs text-neutral-600 font-medium mb-3">
@@ -629,7 +702,7 @@ export function ProductoFormModal({
             )}
           </SeccionForm>
 
-          {/* Bloque 5: Stock y visibilidad */}
+          {/* Bloque 6: Stock y visibilidad */}
           <SeccionForm titulo="Stock por talle y visibilidad">
             <div className="space-y-2">
               {form.talles.map((t, i) => (

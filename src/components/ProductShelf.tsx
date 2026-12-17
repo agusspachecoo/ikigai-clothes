@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ProductCard } from './ProductCard'
+import { FlechasCarrusel } from './FlechasCarrusel'
+import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
 import type { ProductoConStock } from '../types/database'
 
 interface Props {
@@ -19,9 +21,6 @@ interface Props {
 const ITEM_CLS =
   'shrink-0 snap-start w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
 
-const FLECHA_CLS =
-  'absolute top-1/2 -translate-y-1/2 z-20 hidden md:flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-md ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:scale-105 active:scale-95'
-
 export function ProductShelf({
   titulo,
   subtitulo,
@@ -31,47 +30,28 @@ export function ProductShelf({
   variante = 'carrusel',
 }: Props) {
   const pistaRef = useRef<HTMLDivElement>(null)
-  const [hayScroll, setHayScroll] = useState(false)
-
-  const medir = useCallback(() => {
-    const pista = pistaRef.current
-    if (!pista) return
-
-    setHayScroll(pista.scrollWidth > pista.clientWidth + 1)
-  }, [])
-
-  useEffect(() => {
-    const pista = pistaRef.current
-    if (!pista) return
-
-    medir()
-    const observer = new ResizeObserver(medir)
-    observer.observe(pista)
-    window.addEventListener('resize', medir)
-
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', medir)
-    }
-  }, [medir, loading, variante, productos.length])
+  const { puedeAnterior, puedeSiguiente, actualizar } = useCarruselFlechas(
+    pistaRef,
+    `${productos.length}-${loading}-${variante}`,
+  )
 
   function desplazar(direccion: 1 | -1) {
     const pista = pistaRef.current
     if (!pista) return
-    
+
     const item = pista.querySelector<HTMLElement>('[data-carousel-item]')
     if (!item) return
 
     const gap = parseFloat(getComputedStyle(pista).gap || '16')
     // Desplazamos de a 2 productos para que se mueva con más fluidez y dinamismo
     const step = (item.getBoundingClientRect().width + gap) * 2
-    
+
     pista.scrollBy({ left: direccion * step, behavior: 'smooth' })
   }
 
   return (
     <section className="py-12 md:py-16 w-full">
-      <div className="flex items-end justify-between gap-4 mb-6 px-3 sm:px-5">
+      <div data-reveal className="flex items-end justify-between gap-4 mb-6 px-3 sm:px-5">
         <div>
           {subtitulo && (
             <p className="text-xs font-semibold tracking-[0.25em] uppercase opacity-60 mb-1">
@@ -103,26 +83,14 @@ export function ProductShelf({
         </p>
       ) : variante === 'carrusel' ? (
         <div className="relative">
-          {hayScroll && (
-            <>
-              <button
-                type="button"
-                aria-label="Ver productos anteriores"
-                onClick={() => desplazar(-1)}
-                className={`${FLECHA_CLS} left-2 lg:left-4`}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label="Ver más productos"
-                onClick={() => desplazar(1)}
-                className={`${FLECHA_CLS} right-2 lg:right-4`}
-              >
-                ›
-              </button>
-            </>
-          )}
+          <FlechasCarrusel
+            puedeAnterior={puedeAnterior}
+            puedeSiguiente={puedeSiguiente}
+            onAnterior={() => desplazar(-1)}
+            onSiguiente={() => desplazar(1)}
+            etiquetaAnterior="Ver productos anteriores"
+            etiquetaSiguiente="Ver más productos"
+          />
 
           <div
             ref={pistaRef}
@@ -130,7 +98,7 @@ export function ProductShelf({
           >
             {productos.map((p) => (
               <div key={p.id} data-carousel-item className={ITEM_CLS}>
-                <ProductCard producto={p} onImageLoad={medir} />
+                <ProductCard producto={p} onImageLoad={actualizar} />
               </div>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { DROP_EMBED, filtrarDropsFuturos } from '../lib/drops'
+import { DROP_EMBED, filtrarProductosPublicables } from '../lib/drops'
 import type { ProductoConStock } from '../types/database'
 import { obtenerUrlImagen } from '../lib/imagenes'
 import { formatearPrecio, precioConDescuento } from '../lib/precios'
@@ -61,7 +61,7 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
         supabase.rpc('productos_proximos', { p_buscar: termino || null }),
       ])
 
-      const normales = filtrarDropsFuturos((res.data ?? []) as ProductoConStock[])
+      const normales = filtrarProductosPublicables((res.data ?? []) as ProductoConStock[])
       const ocultos = ((prox?.data ?? []) as Omit<ProductoConStock, 'variaciones_stock'>[]).map(
         (p) => ({ ...p, variaciones_stock: [], bloqueado: true }),
       )

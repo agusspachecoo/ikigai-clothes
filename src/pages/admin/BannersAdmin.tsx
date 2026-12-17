@@ -33,10 +33,17 @@ export function BannersAdmin() {
             imagen_url: b.imagen_url,
             imagen_mobile: b.imagen_mobile ?? '',
             titulo: b.titulo,
+            texto_boton: b.texto_boton ?? '',
             link_url: b.link_url,
           }))
           while (existentes.length < TAMANIO_INICIAL) {
-            existentes.push({ imagen_url: '', imagen_mobile: '', titulo: '', link_url: '' })
+            existentes.push({
+              imagen_url: '',
+              imagen_mobile: '',
+              titulo: '',
+              texto_boton: '',
+              link_url: '',
+            })
           }
           setBanners(existentes)
         }
@@ -59,7 +66,10 @@ export function BannersAdmin() {
   }
 
   function agregarFila() {
-    setBanners((prev) => [...prev, { imagen_url: '', imagen_mobile: '', titulo: '', link_url: '' }])
+    setBanners((prev) => [
+      ...prev,
+      { imagen_url: '', imagen_mobile: '', titulo: '', texto_boton: '', link_url: '' },
+    ])
   }
 
   function quitarFila(index: number) {
@@ -178,6 +188,20 @@ export function BannersAdmin() {
                       value={banner.titulo ?? ''}
                       onChange={(e) => setBanner(i, 'titulo', e.target.value)}
                     />
+                  </label>
+
+                  <label className="form-control">
+                    <span className="label-text text-sm mb-1">Texto del botón (opcional)</span>
+                    <input
+                      type="text"
+                      className="input input-bordered"
+                      placeholder="Ver catálogo"
+                      value={banner.texto_boton ?? ''}
+                      onChange={(e) => setBanner(i, 'texto_boton', e.target.value)}
+                    />
+                    <span className="text-xs opacity-60 mt-1">
+                      Si queda vacío se muestra &ldquo;Ver catálogo&rdquo;.
+                    </span>
                   </label>
 
                   <label className="form-control">
