@@ -19,6 +19,8 @@ const CLAVES = [
   'cuit',
   'data_fiscal_url',
   'imagen_showroom',
+  'descripcion_quienes_somos',
+  'imagen_quienes_somos',
 ] as const
 
 function numero(valor: string | null | undefined, porDefecto: number) {
@@ -82,6 +84,10 @@ export function TiendaProvider({ children }: { children: ReactNode }) {
         cuit: valores.cuit ?? CONFIG_POR_DEFECTO.cuit,
         data_fiscal_url: valores.data_fiscal_url ?? CONFIG_POR_DEFECTO.data_fiscal_url,
         imagen_showroom: valores.imagen_showroom ?? CONFIG_POR_DEFECTO.imagen_showroom,
+        descripcion_quienes_somos:
+          valores.descripcion_quienes_somos ?? CONFIG_POR_DEFECTO.descripcion_quienes_somos,
+        imagen_quienes_somos:
+          valores.imagen_quienes_somos ?? CONFIG_POR_DEFECTO.imagen_quienes_somos,
       })
     }
 

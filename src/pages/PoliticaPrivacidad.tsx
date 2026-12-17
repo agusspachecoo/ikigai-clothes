@@ -30,12 +30,11 @@ export function PoliticaPrivacidad() {
         <h2 className="font-display text-lg mb-2">Qué datos recogemos</h2>
         <p>
           Para procesar un pedido necesitamos que nos entregues: nombre, apellido, email, teléfono,
-          DNI y dirección de entrega con su código postal. Esses datos son obligatorios porque los
+          DNI y dirección de entrega con su código postal. Estos datos son obligatorios porque los
           exige la plataforma de pago y el correo que despacha el pedido.
         </p>
         <p className="mt-2">
-          También podemos guardar tu dirección en el navegador para que no la vuelvas a cargar, y
-          opcionalmente tu email si te suscribís al newsletter.
+          También podemos guardar tu dirección en el navegador para que no la vuelvas a cargar.
         </p>
       </section>
 

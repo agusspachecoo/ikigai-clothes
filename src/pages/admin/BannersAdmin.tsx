@@ -5,11 +5,6 @@ import type { BannerInput } from '../../lib/adminApi'
 
 const TAMANIO_INICIAL = 4
 
-// El banner es la primera imagen que ve el visitante: se comprime lo bastante
-// para que la portada no demore en cargar.
-const COMPRESION_DESKTOP = { maxWidth: 1920, quality: 0.82, maxBytes: 350 * 1024 }
-const COMPRESION_MOBILE = { maxWidth: 1080, quality: 0.82, maxBytes: 250 * 1024 }
-
 export function BannersAdmin() {
   const [banners, setBanners] = useState<BannerInput[]>([])
   const [loading, setLoading] = useState(true)
@@ -155,7 +150,6 @@ export function BannersAdmin() {
                     proporcion="apaisado"
                     altoMinimo="h-32"
                     texto="Imagen horizontal (desktop)"
-                    compresion={COMPRESION_DESKTOP}
                   />
                   <p className="text-xs opacity-60 mt-1">
                     Formato recomendado PC: Ultrapanorámico 21:9 (ej: 1920x820px) o Max. 1920x600px
@@ -171,7 +165,6 @@ export function BannersAdmin() {
                     proporcion="apaisado"
                     altoMinimo="h-44"
                     texto="Horizontal 4:3 (Mobile)"
-                    compresion={COMPRESION_MOBILE}
                   />
                   <p className="text-xs opacity-60 mt-1">
                     Formato recomendado Mobile: 4:3 (ej: 800x600px)

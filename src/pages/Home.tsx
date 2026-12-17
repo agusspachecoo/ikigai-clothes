@@ -14,7 +14,6 @@ import { CategoryGrid } from '../components/CategoryGrid'
 import { BeneficiosSection } from '../components/BeneficiosSection'
 import { ShowroomSection } from '../components/ShowroomSection'
 import { HeroCarousel } from '../components/HeroCarousel'
-import { PromocionBanner } from '../components/PromocionBanner'
 import { useSeo } from '../hooks/useSeo'
 
 const LIMITE_ULTIMOS = 12
@@ -59,8 +58,6 @@ export function Home() {
 
       {/* Hero */}
       <HeroCarousel />
-
-      <PromocionBanner />
 
       {/* Nuevo Drop (solo drops activos o próximos con productos) */}
       {drops.map((vista) => (

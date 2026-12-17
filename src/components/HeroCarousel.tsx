@@ -67,7 +67,6 @@ function BannerImagen({
 }) {
   const [fallo, setFallo] = useState(false)
 
-  // Normalizamos las URLs de forma segura para mobile y desktop
   const urlDesktop = normalizarUrlImagen(banner.imagen_url, { carpeta: 'banners' })
   const urlMobile = banner.imagen_mobile
     ? normalizarUrlImagen(banner.imagen_mobile, { carpeta: 'banners' })
@@ -201,7 +200,6 @@ export function HeroCarousel() {
                 if (i === 0) setPrimeraImagenLista(true)
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent pointer-events-none" />
 
             {banner.link_url && !banner.titulo && (
               <Link
@@ -214,14 +212,14 @@ export function HeroCarousel() {
             {(banner.titulo || banner.link_url) && (
               <div className="absolute inset-x-0 bottom-0 p-6 md:p-10 text-white pointer-events-none">
                 {banner.titulo && (
-                  <h2 className="text-xl md:text-4xl font-bold drop-shadow-md font-display">
+                  <h2 className="text-xl md:text-4xl font-bold font-display">
                     {banner.titulo}
                   </h2>
                 )}
                 {banner.link_url && (
                   <Link
                     to={banner.link_url}
-                    className="btn btn-sm md:btn-md mt-3 border border-white/50 bg-white/15 backdrop-blur-sm text-white hover:bg-white hover:text-neutral transition-colors pointer-events-auto"
+                    className="btn btn-sm md:btn-md mt-3 border border-white/40 bg-neutral/85 text-white hover:bg-neutral transition-colors pointer-events-auto"
                   >
                     {banner.texto_boton?.trim() || 'Ver catálogo'}
                   </Link>
@@ -248,7 +246,7 @@ export function HeroCarousel() {
           <button
             aria-label="Slide anterior"
             onClick={() => irA(actual - 1)}
-            className="absolute left-3 md:left-5 top-1/2 -translate-y-1/2 btn btn-circle btn-sm md:btn-md bg-white/10 text-white border-white/30 backdrop-blur-sm hover:bg-white/25 transition-colors"
+            className="absolute left-3 md:left-5 top-1/2 -translate-y-1/2 btn btn-circle btn-sm md:btn-md bg-neutral/75 text-white border-white/30 hover:bg-neutral transition-colors"
           >
             <svg className="h-4 w-4 md:h-5 md:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -257,7 +255,7 @@ export function HeroCarousel() {
           <button
             aria-label="Slide siguiente"
             onClick={() => irA(actual + 1)}
-            className="absolute right-3 md:left-auto md:right-5 top-1/2 -translate-y-1/2 btn btn-circle btn-sm md:btn-md bg-white/10 text-white border-white/30 backdrop-blur-sm hover:bg-white/25 transition-colors"
+            className="absolute right-3 md:left-auto md:right-5 top-1/2 -translate-y-1/2 btn btn-circle btn-sm md:btn-md bg-neutral/75 text-white border-white/30 hover:bg-neutral transition-colors"
           >
             <svg className="h-4 w-4 md:h-5 md:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -275,7 +273,7 @@ export function HeroCarousel() {
               aria-label={`Ir al slide ${i + 1}`}
               onClick={() => irA(i)}
               className={`h-2 rounded-full transition-all duration-300 ${
-                i === actual ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                i === actual ? 'w-6 bg-white' : 'w-2 bg-white/60 hover:bg-white'
               }`}
             />
           ))}

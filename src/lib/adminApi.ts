@@ -121,6 +121,7 @@ export type CarpetaImagen =
   | 'reviews'
   | 'comunidad'
   | 'showroom'
+  | 'quienes-somos'
   | 'categorias'
   | 'banners'
 

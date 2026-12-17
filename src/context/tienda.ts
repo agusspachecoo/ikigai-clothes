@@ -21,6 +21,10 @@ export interface ConfigTienda {
   data_fiscal_url: string
   /** URL de la imagen del bloque de showroom (subida desde el panel) */
   imagen_showroom: string
+  /** Texto descriptivo de la página Quiénes Somos */
+  descripcion_quienes_somos: string
+  /** URL de la imagen de la página Quiénes Somos (subida desde el panel) */
+  imagen_quienes_somos: string
 }
 
 export const CONFIG_POR_DEFECTO: ConfigTienda = {
@@ -38,6 +42,8 @@ export const CONFIG_POR_DEFECTO: ConfigTienda = {
   cuit: '',
   data_fiscal_url: '',
   imagen_showroom: '',
+  descripcion_quienes_somos: '',
+  imagen_quienes_somos: '',
 }
 
 export const TiendaContexto = createContext<ConfigTienda>(CONFIG_POR_DEFECTO)

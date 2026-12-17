@@ -1,6 +1,113 @@
+import { useEffect, useState } from 'react'
 import { WHATSAPP_URL } from '../lib/contacto'
 
+function esVisible(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false
+  if (el.closest('[hidden], [aria-hidden="true"]')) return false
+
+  const estilo = window.getComputedStyle(el)
+  return (
+    estilo.display !== 'none' &&
+    estilo.visibility !== 'hidden' &&
+    estilo.opacity !== '0'
+  )
+}
+
+function cubreLaPantalla(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  if (el.classList.contains('pointer-events-none')) return false
+
+  const clases = el.classList
+  if (
+    clases.contains('fixed') &&
+    (clases.contains('inset-0') ||
+      (clases.contains('inset-x-0') && clases.contains('inset-y-0')))
+  ) {
+    return true
+  }
+
+  const estilo = window.getComputedStyle(el)
+  if (estilo.position !== 'fixed') return false
+
+  const rect = el.getBoundingClientRect()
+  return (
+    rect.width >= window.innerWidth * 0.95 &&
+    rect.height >= window.innerHeight * 0.95
+  )
+}
+
+/**
+ * Detecta cualquier modal, drawer o visor ampliado visible en el documento.
+ *
+ * Cubre los `<dialog>` nativos y los modales de DaisyUI (`modal-open`), los
+ * elementos con `role="dialog"`/`aria-modal="true"` y los overlays a pantalla
+ * completa montados como `<div>` (también si vienen de un portal). El banner de
+ * cookies queda afuera: no es modal y no bloquea la página.
+ */
+function hayOverlayAbierto(): boolean {
+  if (typeof document === 'undefined') return false
+
+  const modales = document.querySelectorAll(
+    'dialog[open], dialog.modal-open, [aria-modal="true"], [role="dialog"]',
+  )
+  for (const modal of modales) {
+    if (!esVisible(modal)) continue
+    if (modal.getAttribute('role') === 'dialog' && !modal.hasAttribute('aria-modal')) {
+      // Un role="dialog" sin aria-modal solo se considera modal si ocupa la
+      // pantalla (drawers/lightboxes); así no se oculta por el aviso de cookies.
+      if (cubreLaPantalla(modal)) return true
+      continue
+    }
+    return true
+  }
+
+  const overlays = document.querySelectorAll(
+    '[class~="fixed"][class~="inset-0"], [class~="fixed"][class~="inset-x-0"][class~="inset-y-0"]',
+  )
+  for (const overlay of overlays) {
+    if (esVisible(overlay) && cubreLaPantalla(overlay)) return true
+  }
+
+  return false
+}
+
 export function WhatsAppButton() {
+  const [oculto, setOculto] = useState(false)
+
+  useEffect(() => {
+    let frame = 0
+
+    const actualizar = () => {
+      frame = 0
+      setOculto(hayOverlayAbierto())
+    }
+
+    const programar = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(actualizar)
+    }
+
+    actualizar()
+
+    const observer = new MutationObserver(programar)
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'open', 'hidden', 'aria-modal', 'aria-hidden', 'role', 'style'],
+    })
+    window.addEventListener('resize', programar)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', programar)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  if (oculto) return null
+
   return (
     <a
       href={WHATSAPP_URL}

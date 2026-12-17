@@ -52,9 +52,10 @@ export function ImageUploader({
   const inputRef = useRef<HTMLInputElement>(null)
 
   const mostrarImagen = previewLocal ?? imagenActual
+  const omitirCompresion = carpeta === 'banners'
 
   /**
-   * Decodifica de forma segura cualquier imagen (incluyendo HEIC de iPhone) 
+   * Decodifica de forma segura cualquier imagen (incluyendo HEIC de iPhone)
    * mediante un Canvas en memoria para evitar el error de decodificación.
    */
   async function prepararArchivo(archivo: File): Promise<File> {
@@ -80,16 +81,22 @@ export function ImageUploader({
     setSubiendo(true)
     try {
       const preparado = await prepararArchivo(archivo)
-      const blob = await comprimirImagen(preparado, compresion)
-      const archivoFinal = blobToFile(blob, preparado.name)
-      
-      setPreviewLocal(URL.createObjectURL(blob))
-      setInfo(
-        archivo.size > blob.size
-          ? `Comprimida: ${tamañoEnKB(archivo.size)} → ${tamañoEnKB(blob.size)}`
-          : `Optimizada: ${tamañoEnKB(blob.size)}`,
-      )
-      
+      let archivoFinal = preparado
+
+      if (omitirCompresion) {
+        setPreviewLocal(URL.createObjectURL(preparado))
+        setInfo(`Original sin comprimir: ${tamañoEnKB(preparado.size)}`)
+      } else {
+        const blob = await comprimirImagen(preparado, compresion)
+        archivoFinal = blobToFile(blob, preparado.name)
+        setPreviewLocal(URL.createObjectURL(blob))
+        setInfo(
+          archivo.size > blob.size
+            ? `Comprimida: ${tamañoEnKB(archivo.size)} → ${tamañoEnKB(blob.size)}`
+            : `Optimizada: ${tamañoEnKB(blob.size)}`,
+        )
+      }
+
       const { url, error: errUpload } = await subirImagen(archivoFinal, carpeta)
       if (errUpload || !url) throw new Error(errUpload ?? 'No se pudo subir la imagen')
       onUrl?.(url)
@@ -131,10 +138,16 @@ export function ImageUploader({
           setInfo(`Procesando imagen ${indice + 1} de ${lista.length}...`)
 
           const preparado = await prepararArchivo(archivo)
-          const blob = await comprimirImagen(preparado, compresion)
-          const archivoFinal = blobToFile(blob, preparado.name)
+          let archivoFinal = preparado
+          let previewUrl = URL.createObjectURL(preparado)
 
-          setPreviewsLocales((prev) => [...prev, URL.createObjectURL(blob)])
+          if (!omitirCompresion) {
+            const blob = await comprimirImagen(preparado, compresion)
+            archivoFinal = blobToFile(blob, preparado.name)
+            previewUrl = URL.createObjectURL(blob)
+          }
+
+          setPreviewsLocales((prev) => [...prev, previewUrl])
           const { url, error: errUpload } = await subirImagen(archivoFinal, carpeta)
           if (errUpload || !url) {
             errores.push(`No se pudo subir "${archivo.name}": ${errUpload ?? 'error desconocido'}`)
@@ -264,7 +277,7 @@ export function ImageUploader({
         {subiendo && !progreso && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 text-sm font-medium backdrop-blur-sm z-10">
             <span className="loading loading-spinner loading-sm text-primary" />
-            Comprimiendo y subiendo...
+            {omitirCompresion ? 'Subiendo imagen...' : 'Comprimiendo y subiendo...'}
           </div>
         )}
 

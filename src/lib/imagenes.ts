@@ -7,6 +7,7 @@ const CARPETAS_IMAGENES = new Set([
   'reviews',
   'comunidad',
   'showroom',
+  'quienes-somos',
   'categorias',
   'banners',
 ])
