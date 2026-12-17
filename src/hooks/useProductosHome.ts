@@ -46,20 +46,25 @@ async function completarConRecientes(
   if (actuales.length >= limit) return actuales.slice(0, limit)
 
   const faltantes = limit - actuales.length
+  const tamanoLote = Math.max(faltantes * 3, 24)
   let completados: ProductoConStock[]
 
   if (actuales.length > 0) {
+    const idsExistentes = actuales.map((p) => p.id)
     const { data } = await supabase
       .from('productos')
       .select(`*, variaciones_stock(*), ${DROP_EMBED}`)
       .eq('activo', true)
-      .not('id', 'in', `(${actuales.map((p) => p.id).join(',')})`)
+      .not('id', 'in', `(${idsExistentes.join(',')})`)
       .order('created_at', { ascending: false })
-      .limit(faltantes)
+      .limit(tamanoLote)
 
-    completados = [...actuales, ...filtrarProductosPublicables((data ?? []) as ProductoConStock[])]
+    const extras = filtrarProductosPublicables((data ?? []) as ProductoConStock[]).filter(
+      (p) => !idsExistentes.includes(p.id),
+    )
+    completados = [...actuales, ...extras]
   } else {
-    completados = await crearFallback(limit)
+    completados = await crearFallback(tamanoLote)
   }
 
   return completados.slice(0, limit)
@@ -141,69 +146,6 @@ export interface ResenaDestacada {
   created_at: string
 }
 
-export const RESENAS_FALLBACK: ResenaDestacada[] = [
-  {
-    id: 'fallback-1',
-    nombre_usuario: 'Lucas García',
-    puntuacion: 5,
-    comentario:
-      'Las prendas son de altísima calidad y el calce es perfecto. La Remera Oversize se volvió mi favorita para todos los días.',
-    imagen_url: null,
-    producto_nombre: 'Remera Oversize',
-    created_at: '',
-  },
-  {
-    id: 'fallback-2',
-    nombre_usuario: 'Sofía Rodríguez',
-    puntuacion: 5,
-    comentario:
-      'Compré el Hoodie Boxy Fit y es súper abrigado. La atención por WhatsApp fue excelente y el envío llegó rapidísimo.',
-    imagen_url: null,
-    producto_nombre: 'Hoodie Boxy Fit',
-    created_at: '',
-  },
-  {
-    id: 'fallback-3',
-    nombre_usuario: 'Matías Fernández',
-    puntuacion: 5,
-    comentario:
-      'El Pantalón Cargo es una locura, tela súper resistente y detalles muy cuidados. Me encanta que haya outfit combos.',
-    imagen_url: null,
-    producto_nombre: 'Pantalón Cargo',
-    created_at: '',
-  },
-  {
-    id: 'fallback-4',
-    nombre_usuario: 'Camila López',
-    puntuacion: 4,
-    comentario:
-      'Muy buenos productos y precios justos. El Jogger Deportivo lo uso para entrenar y para salir, cómodísimo.',
-    imagen_url: null,
-    producto_nombre: 'Jogger Deportivo',
-    created_at: '',
-  },
-  {
-    id: 'fallback-5',
-    nombre_usuario: 'Joaquín Pérez',
-    puntuacion: 5,
-    comentario:
-      'Excelente calidad en todas las prendas. Pedí por transferencia y tuve un 20% de descuento, un golazo.',
-    imagen_url: null,
-    producto_nombre: 'Remera Oversize',
-    created_at: '',
-  },
-  {
-    id: 'fallback-6',
-    nombre_usuario: 'Valentina Martínez',
-    puntuacion: 5,
-    comentario:
-      'Mi look favorito es el combo de Hoodie con Jogger. La ropa tiene un estilo único y súper canchero.',
-    imagen_url: null,
-    producto_nombre: 'Hoodie Boxy Fit',
-    created_at: '',
-  },
-]
-
 export function useResenasDestacadas(limit = 6): { resenas: ResenaDestacada[]; loading: boolean } {
   const [resenas, setResenas] = useState<ResenaDestacada[]>([])
   const [loading, setLoading] = useState(true)
@@ -243,7 +185,7 @@ export function useResenasDestacadas(limit = 6): { resenas: ResenaDestacada[]; l
           }),
         )
       } else {
-        setResenas(RESENAS_FALLBACK)
+        setResenas([])
       }
       setLoading(false)
     }

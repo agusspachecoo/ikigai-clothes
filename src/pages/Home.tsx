@@ -25,8 +25,8 @@ export function Home() {
   useSeo()
 
   const { outfits } = useOutfits()
-  const { productos: masVendidos, loading: loadingVendidos } = useMasVendidos(8)
-  const { productos: ofertas, loading: loadingOfertas } = useDescuentos(8)
+  const { productos: masVendidos, loading: loadingVendidos } = useMasVendidos(10)
+  const { productos: ofertas, loading: loadingOfertas } = useDescuentos(10)
   const { productos: recientes, loading: loadingRecientes } = useProductos({
     limit: LIMITE_CONSULTA_ULTIMOS,
   })

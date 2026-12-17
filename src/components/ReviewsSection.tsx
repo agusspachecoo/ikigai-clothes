@@ -43,6 +43,22 @@ function Tarjeta({ resena }: { resena: ResenaDestacada }) {
   )
 }
 
+function EstadoVacio() {
+  return (
+    <div className="max-w-xl mx-auto rounded-sm border border-base-300/70 bg-base-100/60 px-6 py-8 text-center">
+      <div className="flex justify-center mb-3">
+        <Estrellas puntuacion={5} />
+      </div>
+      <h3 className="text-base md:text-lg font-bold text-black">
+        Todavía no hay reseñas publicadas
+      </h3>
+      <p className="text-sm text-base-content/75 mt-1.5 leading-relaxed">
+        ¡Sé el primero en dejar tu reseña desde la prenda que compraste y contá cómo te quedó!
+      </p>
+    </div>
+  )
+}
+
 export function ReviewsSection() {
   const { resenas, loading } = useResenasDestacadas(6)
 
@@ -71,17 +87,21 @@ export function ReviewsSection() {
           <h2 className="text-2xl md:text-4xl font-bold">Lo que dicen nuestros clientes</h2>
         </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-        {resenas.map((r, i) => (
-          <div
-            key={r.id}
-            data-reveal
-            style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }}
-          >
-            <Tarjeta resena={r} />
+        {resenas.length === 0 ? (
+          <EstadoVacio />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            {resenas.map((r, i) => (
+              <div
+                key={r.id}
+                data-reveal
+                style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }}
+              >
+                <Tarjeta resena={r} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
       </div>
     </section>
   )

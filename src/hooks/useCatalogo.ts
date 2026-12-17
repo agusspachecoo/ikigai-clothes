@@ -3,6 +3,7 @@ import { useProductos } from './useProductos'
 import { precioConDescuento } from '../lib/precios'
 import { stockDeTalle, tieneStock } from '../lib/talles'
 import { productoCoincideColor } from '../lib/colores'
+import { crearSemilla, mezclarConSemilla } from '../lib/aleatorio'
 import type { OrdenCatalogo } from '../lib/filtros'
 import type { ProductoConStock } from '../types/database'
 
@@ -57,11 +58,23 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
   })
 
   const [visibles, setVisibles] = useState(POR_PAGINA)
+  const [semilla] = useState(crearSemilla)
 
   const talles = useMemo(() => filtros.talles ?? [], [filtros.talles])
   const coloresSel = useMemo(() => filtros.colores ?? [], [filtros.colores])
   const categoriasSel = useMemo(() => filtros.categorias ?? [], [filtros.categorias])
   const orden = filtros.orden ?? 'nuevos'
+
+  // Vista general del catálogo: sin categoría, búsqueda, ofertas ni promoción
+  // seleccionada y con el orden por defecto. En cualquier otro caso se respeta
+  // el criterio elegido por el usuario.
+  const esCatalogoCompleto =
+    !filtros.categoria &&
+    categoriasSel.length === 0 &&
+    !filtros.buscar?.trim() &&
+    !filtros.descuentos &&
+    !(filtros.productoIds && filtros.productoIds.length > 0) &&
+    orden === 'nuevos'
 
   const clave = JSON.stringify([
     filtros.categoria,
@@ -116,10 +129,31 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
 
     const conStock = lista.filter((p) => tieneStock(p.variaciones_stock))
     const sinStock = lista.filter((p) => !tieneStock(p.variaciones_stock))
-    const ordenados = [...ordenar(conStock, orden), ...ordenar(sinStock, orden)]
+    const ordenados = esCatalogoCompleto
+      ? [
+          ...mezclarConSemilla(conStock, semilla),
+          ...mezclarConSemilla(sinStock, semilla),
+        ]
+      : [...ordenar(conStock, orden), ...ordenar(sinStock, orden)]
+    const bloqueadosOrdenados = esCatalogoCompleto
+      ? mezclarConSemilla(bloqueados, semilla)
+      : bloqueados
 
-    return [...ordenados, ...bloqueados]
-  }, [productos, filtros.soloConStock, talles, coloresSel, categoriasSel, filtros.categoria, orden, filtros.precioMin, filtros.precioMax, filtros.productoIds])
+    return [...ordenados, ...bloqueadosOrdenados]
+  }, [
+    productos,
+    filtros.soloConStock,
+    talles,
+    coloresSel,
+    categoriasSel,
+    filtros.categoria,
+    orden,
+    filtros.precioMin,
+    filtros.precioMax,
+    filtros.productoIds,
+    esCatalogoCompleto,
+    semilla,
+  ])
 
   const visiblesEnPantalla = filtrados.slice(0, visibles)
   const hayMas = visiblesEnPantalla.length < filtrados.length
