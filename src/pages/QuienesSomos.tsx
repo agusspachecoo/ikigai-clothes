@@ -42,7 +42,7 @@ export function QuienesSomos() {
   return (
     <PaginaInstitucional
       titulo="Quiénes somos"
-      bajada="Ikigai es la razón de estar detrás de cada prenda: clothes que se sienten tuyas desde el primer uso."
+      bajada=""
     >
       
       {imagen && !imagenRota && (
@@ -57,7 +57,7 @@ export function QuienesSomos() {
           />
         </figure>
       )}
-      
+
       {descripcion ? (
         <p className="whitespace-pre-line">{descripcion}</p>
       ) : (
@@ -75,11 +75,6 @@ export function QuienesSomos() {
           </div>
         ))}
       </div>
-
-      <p>
-        Cuando no te queda una prenda, te la cambiamos. Si algo no salió como esperabas, contanos
-        y lo resolvemos: la confianza se construye con cada pedido.
-      </p>
 
       <p>
         ¿Querés conocernos más?{' '}
