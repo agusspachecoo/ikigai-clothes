@@ -506,7 +506,7 @@ export function Header() {
             </div>
 
             {vistaCategorias ? (
-              <nav className="px-4 pb-4" aria-label="Categorías">
+              <nav id="menu-mobile-categorias" className="px-4 pb-4" aria-label="Categorías">
                 <ul className="divide-y divide-line">
                   <li>
                     <Link
@@ -514,7 +514,7 @@ export function Header() {
                       onClick={closeMenu}
                       className="block py-3 text-sm uppercase tracking-[0.12em]"
                     >
-                      Ver todos
+                      Ver todo el catálogo
                     </Link>
                   </li>
                   {categorias.map((cat) => (
@@ -552,33 +552,27 @@ export function Header() {
                       if (item.to === '/catalogo') {
                         return (
                           <li key={item.to}>
-                            <div className="flex items-center justify-between">
-                              <Link
-                                to={item.to}
-                                onClick={closeMenu}
-                                className={`block flex-1 py-3 text-sm uppercase tracking-[0.12em] ${
-                                  esActivo(item.to) ? 'text-primary' : ''
-                                }`}
+                            <button
+                              type="button"
+                              onClick={() => setVistaCategorias(true)}
+                              aria-expanded={vistaCategorias}
+                              aria-controls="menu-mobile-categorias"
+                              className={`flex w-full items-center justify-between gap-3 py-3 text-left text-sm uppercase tracking-[0.12em] ${
+                                esActivo(item.to) ? 'text-primary' : ''
+                              }`}
+                            >
+                              <span>{item.label}</span>
+                              <svg
+                                aria-hidden="true"
+                                className="h-4 w-4 shrink-0 opacity-60"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth="2"
                               >
-                                {item.label}
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => setVistaCategorias(true)}
-                                aria-label="Ver categorías"
-                                className="p-2 text-sm opacity-60 hover:opacity-100"
-                              >
-                                <svg
-                                  className="h-4 w-4"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                                </svg>
-                              </button>
-                            </div>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                              </svg>
+                            </button>
                           </li>
                         )
                       }

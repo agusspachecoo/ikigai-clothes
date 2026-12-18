@@ -8,6 +8,7 @@ import {
   getTallesAdmin,
 } from '../../lib/adminApi'
 import type { DropConProductos } from '../../lib/adminApi'
+import type { ProductoConStock } from '../../types/database'
 import { ProductoFormModal } from '../../components/ProductoFormModal'
 import { CATEGORIAS_FALLBACK } from '../../lib/categorias'
 import { ordenarTalles } from '../../lib/talles'
@@ -56,6 +57,7 @@ export function DropsAdmin() {
     drop: null,
   })
   const [dropProducto, setDropProducto] = useState<{ id: string; titulo: string } | null>(null)
+  const [productoEditando, setProductoEditando] = useState<ProductoConStock | null>(null)
 
   useEffect(() => {
     let activo = true
@@ -205,9 +207,13 @@ export function DropsAdmin() {
                   {d.productos.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {d.productos.map((p) => (
-                        <div
+                        <button
                           key={p.id}
-                          className="flex items-center gap-2 rounded-lg border border-base-300 bg-base-200/50 px-2 py-1"
+                          type="button"
+                          onClick={() => setProductoEditando(p)}
+                          title={`Editar ${p.nombre}`}
+                          aria-label={`Editar producto ${p.nombre}`}
+                          className="flex items-center gap-2 rounded-lg border border-base-300 bg-base-200/50 px-2 py-1 text-left transition hover:border-primary hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-pointer"
                         >
                           <div className="avatar">
                             <div className="w-8 h-10 rounded bg-base-300">
@@ -227,7 +233,17 @@ export function DropsAdmin() {
                           {!p.activo && (
                             <span className="badge badge-neutral badge-xs">Inactivo</span>
                           )}
-                        </div>
+                          <svg
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0 opacity-50"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
+                          </svg>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -262,6 +278,20 @@ export function DropsAdmin() {
             setNotificacion(`Producto agregado al drop "${dropProducto.titulo}"`)
             setRecarga((n) => n + 1)
             void mensaje
+          }}
+        />
+      )}
+
+      {productoEditando && (
+        <ProductoFormModal
+          producto={productoEditando}
+          categorias={categorias}
+          tallesSugeridos={tallesSugeridos}
+          onCerrar={() => setProductoEditando(null)}
+          onGuardado={(mensaje) => {
+            setProductoEditando(null)
+            setNotificacion(mensaje)
+            setRecarga((n) => n + 1)
           }}
         />
       )}

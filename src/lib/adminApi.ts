@@ -457,7 +457,7 @@ export async function eliminarPromocion(id: string) {
 // ============================================
 
 export type DropConProductos = Drop & {
-  productos: { id: string; nombre: string; imagenes: string[]; activo: boolean }[]
+  productos: ProductoConStock[]
 }
 
 export interface DropInput {
@@ -471,7 +471,7 @@ export interface DropInput {
 export async function getDropsAdmin() {
   const { data, error } = await supabase
     .from('drops')
-    .select('*, productos(id, nombre, imagenes, activo)')
+    .select('*, productos(*, variaciones_stock(*))')
     .order('fecha_lanzamiento', { ascending: true })
   return { data: (data ?? []) as DropConProductos[], error: error?.message ?? null }
 }
