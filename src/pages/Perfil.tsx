@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/auth'
 import { getMisPedidos, ESTADO_PEDIDO_LABEL, ESTADO_PEDIDO_CLASS } from '../lib/misPedidos'
 import type { OrdenConItems } from '../lib/misPedidos'
@@ -82,14 +82,14 @@ function PerfilAutenticado({
   const [pedidos, setPedidos] = useState<OrdenConItems[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'pedidos' | 'favoritos' | 'cuenta'>('pedidos')
-  const location = useLocation()
-  const tabDesdeNavegacion =
-    (location.state as { tab?: 'pedidos' | 'favoritos' | 'cuenta' } | null)?.tab ?? null
-  const [ultimoTab, setUltimoTab] = useState<typeof tabDesdeNavegacion>(tabDesdeNavegacion)
-  if (tabDesdeNavegacion && tabDesdeNavegacion !== ultimoTab) {
-    setUltimoTab(tabDesdeNavegacion)
-    setTab(tabDesdeNavegacion)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const tab: 'pedidos' | 'favoritos' | 'cuenta' =
+    tabParam === 'favoritos' || tabParam === 'cuenta' ? tabParam : 'pedidos'
+  const cambiarTab = (nuevo: 'pedidos' | 'favoritos' | 'cuenta') => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', nuevo)
+    setSearchParams(next, { replace: true })
   }
   const { perfil, cargandoPerfil, errorPerfil, actualizarPerfil } = usePerfil(userId)
 
@@ -158,7 +158,7 @@ function PerfilAutenticado({
           role="tab"
           type="button"
           className={`tab ${tab === 'pedidos' ? 'tab-active' : ''}`}
-          onClick={() => setTab('pedidos')}
+          onClick={() => cambiarTab('pedidos')}
         >
           Mis Pedidos
         </button>
@@ -166,7 +166,7 @@ function PerfilAutenticado({
           role="tab"
           type="button"
           className={`tab ${tab === 'favoritos' ? 'tab-active' : ''}`}
-          onClick={() => setTab('favoritos')}
+          onClick={() => cambiarTab('favoritos')}
         >
           Mis Favoritos
         </button>
@@ -174,7 +174,7 @@ function PerfilAutenticado({
           role="tab"
           type="button"
           className={`tab ${tab === 'cuenta' ? 'tab-active' : ''}`}
-          onClick={() => setTab('cuenta')}
+          onClick={() => cambiarTab('cuenta')}
         >
           Mi cuenta
         </button>

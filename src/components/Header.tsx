@@ -254,23 +254,21 @@ export function Header() {
                         </div>
                         <div className="h-px bg-line my-1" />
                         <Link
-                          to="/perfil"
+                          to="/perfil?tab=pedidos"
                           onClick={() => setPerfilMenuAbierto(false)}
                           className="block px-3 py-2 text-sm hover:bg-base-200"
                         >
                           Mis compras
                         </Link>
                         <Link
-                          to="/perfil"
-                          state={{ tab: 'favoritos' }}
+                          to="/perfil?tab=favoritos"
                           onClick={() => setPerfilMenuAbierto(false)}
                           className="block px-3 py-2 text-sm hover:bg-base-200"
                         >
                           Mis favoritos
                         </Link>
                         <Link
-                          to="/perfil"
-                          state={{ tab: 'cuenta' }}
+                          to="/perfil?tab=cuenta"
                           onClick={() => setPerfilMenuAbierto(false)}
                           className="block px-3 py-2 text-sm hover:bg-base-200"
                         >
@@ -596,7 +594,7 @@ export function Header() {
 
                 <div className="px-4 pb-4 mt-auto">
                   {user ? (
-                    <Link to="/perfil" onClick={closeMenu} className="btn btn-outline btn-sm btn-block">
+                    <Link to="/perfil?tab=cuenta" onClick={closeMenu} className="btn btn-outline btn-sm btn-block">
                       Mi cuenta
                     </Link>
                   ) : (
