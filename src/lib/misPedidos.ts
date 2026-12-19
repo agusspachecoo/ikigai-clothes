@@ -10,6 +10,16 @@ export type OrdenConItems = Orden & {
 }
 
 export async function getMisPedidos(userId: string) {
+  if (!userId) return { data: [] as OrdenConItems[], error: null }
+
+  // Un pedido hecho como invitado queda con `cliente_id = NULL`. Al iniciar
+  // sesión lo vinculamos si el email confirmado coincide. Es best-effort: si
+  // la migración 042 todavía no está aplicada, la consulta de abajo sigue.
+  const { error: errorVinculo } = await supabase.rpc('reclamar_ordenes_por_email')
+  if (errorVinculo) {
+    console.warn('No se pudieron reclamar pedidos por email:', errorVinculo.message)
+  }
+
   const { data, error } = await supabase
     .from('ordenes')
     .select('*, orden_items(*, producto:productos(nombre, imagenes))')

@@ -97,7 +97,10 @@ Deno.serve(async (req) => {
       if (!usuario.email_confirmed_at || !usuario.email) {
         return json({ error: 'Confirmá tu email antes de guardar el pedido.' }, { status: 403 })
       }
-      if (String(usuario.email).toLowerCase() !== orden.cliente_email.toLowerCase()) {
+      if (
+        String(usuario.email).trim().toLowerCase() !==
+        String(orden.cliente_email).trim().toLowerCase()
+      ) {
         return json({ error: 'Pedido no encontrado.' }, { status: 404 })
       }
       if (orden.cliente_id && orden.cliente_id !== usuario.id) {
