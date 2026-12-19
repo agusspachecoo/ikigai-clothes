@@ -180,7 +180,6 @@ function OutfitModalContent({ outfit, onClose }: { outfit: OutfitConItems; onClo
                 style={{ minWidth: '64px', minHeight: '64px', flexShrink: 0 }}
               >
                 <ImagenSegura
-                  carpeta="productos"
                   src={producto.imagenes[0]}
                   alt={producto.nombre}
                   loading="lazy"

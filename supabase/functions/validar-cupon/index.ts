@@ -7,8 +7,11 @@
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { corsHeaders, json } from '../_shared/cors.ts'
+import { corsHeadersFor, json } from '../_shared/cors.ts'
 import { validarCupon, type Cupon } from '../_shared/cupones.ts'
+
+const MAX_CODIGO_LEN = 64
+const MAX_SUBTOTAL = 100_000_000
 
 function getSupabaseAdmin() {
   const url = Deno.env.get('SUPABASE_URL')
@@ -20,21 +23,32 @@ function getSupabaseAdmin() {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeadersFor(req) })
 
   try {
-    const { codigo, subtotal } = await req.json()
-    const subtotalNum = Number(subtotal) || 0
+    const body = await req.json().catch(() => ({}))
+    const rawCodigo = (body as { codigo?: unknown }).codigo
+    const rawSubtotal = (body as { subtotal?: unknown }).subtotal
 
-    if (!codigo || typeof codigo !== 'string') {
-      return json({ ok: false, motivo: 'Ingresá un código de descuento.', descuento: 0 })
+    if (typeof rawCodigo !== 'string') {
+      return json({ ok: false, motivo: 'Ingresá un código de descuento.', descuento: 0 }, {}, req)
+    }
+
+    const codigo = rawCodigo.trim().toUpperCase()
+    if (!codigo || codigo.length > MAX_CODIGO_LEN || !/^[A-Z0-9_-]+$/.test(codigo)) {
+      return json({ ok: false, motivo: 'El cupón no es válido.', descuento: 0 }, {}, req)
+    }
+
+    const subtotalNum = typeof rawSubtotal === 'number' ? rawSubtotal : Number(rawSubtotal)
+    if (!Number.isFinite(subtotalNum) || subtotalNum < 0 || subtotalNum > MAX_SUBTOTAL) {
+      return json({ ok: false, motivo: 'El cupón no es válido.', descuento: 0 }, {}, req)
     }
 
     const supabase = getSupabaseAdmin()
     const { data, error } = await supabase
       .from('cupones')
       .select('*')
-      .eq('codigo', codigo.trim().toUpperCase())
+      .eq('codigo', codigo)
       .maybeSingle()
 
     if (error) throw error
@@ -42,26 +56,28 @@ Deno.serve(async (req) => {
     const resultado = validarCupon((data ?? null) as Cupon | null, subtotalNum)
 
     if (!resultado.ok) {
-      return json({ ok: false, motivo: resultado.motivo, descuento: 0 })
+      return json({ ok: false, motivo: resultado.motivo, descuento: 0 }, {}, req)
     }
 
-    return json({
-      ok: true,
-      descuento: resultado.descuento,
-      cupon: {
-        codigo: resultado.cupon!.codigo,
-        descripcion: resultado.cupon!.descripcion,
-        tipo: resultado.cupon!.tipo,
-        valor: resultado.cupon!.valor,
-        // El navegador recalcula el descuento al cambiar el carrito, asi que
-        // necesita el tope para que coincida con el calculo del servidor.
-        descuento_maximo: resultado.cupon!.descuento_maximo,
+    return json(
+      {
+        ok: true,
+        descuento: resultado.descuento,
+        cupon: {
+          codigo: resultado.cupon!.codigo,
+          descripcion: resultado.cupon!.descripcion,
+          descuentoFijo: resultado.descuento,
+        },
       },
-    })
+      {},
+      req,
+    )
   } catch (e) {
+    console.error('validar-cupon:', e)
     return json(
       { ok: false, motivo: 'No pudimos validar el cupón. Probá de nuevo.', descuento: 0 },
       { status: 500 },
+      req,
     )
   }
 })

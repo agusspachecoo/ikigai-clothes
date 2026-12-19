@@ -172,7 +172,6 @@ function ResenasList({
           {r.imagen_url && parseResenaImagenes(r.imagen_url)[0] && (
             <ImagenSegura
               src={parseResenaImagenes(r.imagen_url)[0]}
-              carpeta="reviews"
               alt={`Foto enviada por ${r.nombre_usuario} en su reseña`}
               loading="lazy"
               decoding="async"

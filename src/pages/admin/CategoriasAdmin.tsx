@@ -150,7 +150,6 @@ export function CategoriasAdmin() {
                       <td>
                         {c.imagen_url ? (
                           <ImagenSegura
-                            carpeta="categorias"
                             src={c.imagen_url}
                             alt={`Imagen de la categoría ${c.nombre}`}
                             loading="lazy"

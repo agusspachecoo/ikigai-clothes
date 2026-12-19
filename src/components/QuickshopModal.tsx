@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart, type ItemNuevo } from '../context/cart'
 import { useTienda } from '../context/tienda'
@@ -89,11 +89,20 @@ export function QuickshopModal({
     }
   }
 
+  const agregadoTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (agregadoTimerRef.current) window.clearTimeout(agregadoTimerRef.current)
+    }
+  }, [])
+
   function confirmarCarrito() {
     setModalAbierto(false)
     setConflictos([])
     setAgregado(true)
-    window.setTimeout(() => {
+    if (agregadoTimerRef.current) window.clearTimeout(agregadoTimerRef.current)
+    agregadoTimerRef.current = window.setTimeout(() => {
       setAgregado(false)
       onCerrar()
       setCarritoAbierto(true)

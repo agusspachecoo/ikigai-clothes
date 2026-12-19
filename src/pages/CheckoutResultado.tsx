@@ -173,7 +173,6 @@ export function CheckoutResultado({ status }: Props) {
                 {resumen.items.map((item, i) => (
                   <li key={`${item.producto_id}-${item.talle}-${i}`} className="flex items-center gap-3">
                   <ImagenSegura
-                    carpeta="productos"
                     src={item.imagen}
                     srcSet={srcsetImagen(item.imagen, 48, false, { carpeta: 'productos' }).srcset}
                     sizes={srcsetImagen(item.imagen, 48, false, { carpeta: 'productos' }).sizes}

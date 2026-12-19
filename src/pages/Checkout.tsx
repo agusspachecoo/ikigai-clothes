@@ -189,14 +189,14 @@ export function Checkout() {
 
     const invalido = validarCodigoPostal(cp)
     if (invalido) {
-      setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setErrorEnvio(invalido)
         setOpcionesEnvio([])
         setOpcionEnvio(null)
         setCotizacion(null)
         setOpcionesDeCp(null)
       }, 0)
-      return
+      return () => window.clearTimeout(timer)
     }
 
     let cancelled = false
@@ -853,7 +853,6 @@ export function Checkout() {
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line/60 bg-base-200">
                       <ImagenSegura
                         src={item.imagen}
-                        carpeta="productos"
                         alt={`${item.nombre}, talle ${item.talle || 'único'}`}
                         loading="lazy"
                         decoding="async"
@@ -1215,7 +1214,6 @@ function ConfirmacionPedido({
                   <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 flex items-center justify-center shrink-0 border border-line/40">
                     <ImagenSegura
                       src={item.imagen}
-                      carpeta="productos"
                       alt={`${item.nombre}, talle ${item.talle || 'único'}`}
                       loading="lazy"
                       decoding="async"
@@ -1394,6 +1392,21 @@ function UploadComprobante({
   const [infoCompresion, setInfoCompresion] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dropRef = useRef<HTMLDivElement>(null)
+  const previewUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    }
+  }, [])
+
+  function actualizarPreview(url: string | null) {
+    if (previewUrlRef.current && previewUrlRef.current !== url) {
+      URL.revokeObjectURL(previewUrlRef.current)
+    }
+    previewUrlRef.current = url
+    setComprobantePreview(url)
+  }
 
   async function handleFile(file: File) {
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -1412,14 +1425,14 @@ function UploadComprobante({
       try {
         const blob = await comprimirImagen(file)
         archivoFinal = blobToFile(blob, file.name)
-        setComprobantePreview(URL.createObjectURL(blob))
+        actualizarPreview(URL.createObjectURL(blob))
         setInfoCompresion(`Comprimida a ${tamañoEnKB(blob.size)}`)
       } catch (err) {
         setUploadError(err instanceof Error ? err.message : 'No se pudo comprimir la imagen.')
         return
       }
     } else {
-      setComprobantePreview(null)
+      actualizarPreview(null)
     }
 
     setComprobanteFile(archivoFinal)

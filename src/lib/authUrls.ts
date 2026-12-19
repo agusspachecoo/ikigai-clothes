@@ -12,6 +12,17 @@ export function urlRestablecerPassword(origin: string = window.location.origin):
   return new URL(RESET_PASSWORD_PATH, origin).toString()
 }
 
+const CLAVES_SENSIBLES = [
+  'access_token',
+  'refresh_token',
+  'token_hash',
+  'code',
+  'type',
+  'error',
+  'error_description',
+  'error_code',
+] as const
+
 export interface DatosRecuperacionUrl {
   /** El enlace actual es un enlace de recuperación de contraseña. */
   esRecuperacion: boolean
@@ -64,4 +75,31 @@ export function leerRecuperacionDeUrl(
     code,
     errorDescription,
   }
+}
+
+export function limpiarTokensDeUrl(url: string = window.location.href): void {
+  const parsed = new URL(url)
+  let cambio = false
+
+  for (const clave of CLAVES_SENSIBLES) {
+    if (parsed.searchParams.has(clave)) {
+      parsed.searchParams.delete(clave)
+      cambio = true
+    }
+  }
+
+  const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''))
+  for (const clave of CLAVES_SENSIBLES) {
+    if (hash.has(clave)) {
+      hash.delete(clave)
+      cambio = true
+    }
+  }
+
+  if (!cambio) return
+
+  const query = parsed.searchParams.toString()
+  const hashLimpio = hash.toString()
+  const siguiente = `${parsed.pathname}${query ? `?${query}` : ''}${hashLimpio ? `#${hashLimpio}` : ''}`
+  window.history.replaceState(window.history.state, '', siguiente)
 }

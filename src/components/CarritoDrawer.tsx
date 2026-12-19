@@ -96,7 +96,6 @@ export function CarritoDrawer() {
                   >
                     <ImagenSegura
                       src={it.imagen}
-                      carpeta="productos"
                       alt={it.nombre}
                       loading="lazy"
                       decoding="async"

@@ -132,70 +132,72 @@ Deno.serve(async (req) => {
       return json({ error: 'El pedido no existe.' }, { status: 404 })
     }
 
+    if (nuevoEstado === 'cancelado' && orden.estado_pago === 'pagado') {
+      return json({ error: 'No se puede cancelar un pedido ya pagado.' }, { status: 409 })
+    }
+
     // ------------------------------------------------------------
     // 5. Aplicar el cambio de estado
     // ------------------------------------------------------------
-    // El orden importa: descontar_stock() exige estado_pago = 'pagado'
-    // (precondición agregada en la migración 019), así que primero se
-    // confirma el pago y después se descuenta el stock.
-    const update: Record<string, unknown> = { estado: nuevoEstado }
-
+    // El orden importa: confirmar_reserva() exige estado_pago = 'pagado'
+    // y se ejecuta después de confirmar el pago de forma atómica.
     if (nuevoEstado === 'pagado') {
-      update.estado_pago = 'pagado'
-    }
+      if (orden.metodo_pago !== 'transferencia') {
+        return json({ error: 'Los pedidos por Mercado Pago se confirman automáticamente.' }, { status: 400 })
+      }
 
-    const { error: errUpdate } = await supabase
-      .from('ordenes')
-      .update(update)
-      .eq('id', orden_id)
+      if (orden.estado_pago === 'pagado') {
+        return json({
+          ok: true,
+          id: orden_id,
+          estado: orden.estado ?? nuevoEstado,
+          stock_descontado: true,
+          ya_pagada: true,
+        })
+      }
 
-    if (errUpdate) {
-      console.error('admin-estado-orden: error actualizando orden:', errUpdate.message)
-      return json({ error: 'No se pudo actualizar el pedido.' }, { status: 500 })
-    }
+      const { data: actualizada, error: errUpdate } = await supabase
+        .from('ordenes')
+        .update({ estado: nuevoEstado, estado_pago: 'pagado' })
+        .eq('id', orden_id)
+        .neq('estado_pago', 'pagado')
+        .select('id')
+        .maybeSingle()
 
-    // ------------------------------------------------------------
-    // 6. Descontar stock (solo al confirmar el pago)
-    // ------------------------------------------------------------
-    // El webhook de Mercado Pago ya hizo esto para los pagos con MP.
-    // descontar_stock es idempotente por pedido (stock_descontado), así
-    // que llamarlo de nuevo sobre una orden de MP no descuenta dos veces.
-    let stockDescontado = false
+      if (errUpdate) {
+        console.error('admin-estado-orden: error actualizando orden:', errUpdate.message)
+        return json({ error: 'No se pudo actualizar el pedido.' }, { status: 500 })
+      }
 
-    if (nuevoEstado === 'pagado') {
-      const { error: errStock } = await supabase.rpc('descontar_stock', { p_orden_id: orden_id })
+      if (!actualizada) {
+        const { data: actual } = await supabase
+          .from('ordenes')
+          .select('estado, estado_pago')
+          .eq('id', orden_id)
+          .maybeSingle()
+        if (actual?.estado_pago === 'pagado') {
+          return json({
+            ok: true,
+            id: orden_id,
+            estado: actual.estado ?? 'pagado',
+            stock_descontado: true,
+            ya_pagada: true,
+          })
+        }
+        return json({ error: 'No se pudo actualizar el pedido.' }, { status: 409 })
+      }
+
+      const { error: errStock } = await supabase.rpc('confirmar_reserva', { p_orden_id: orden_id })
 
       if (errStock) {
-        console.error('admin-estado-orden: error descontando stock:', errStock.message)
-        // El estado ya quedó en 'pagado'. Se reporta para que el admin
-        // reintente, en vez de revertir silenciosamente.
+        console.error('admin-estado-orden: error confirmando reserva:', errStock.message)
         return json(
           {
-            error: 'El estado se actualizó pero no se pudo descontar el stock. Reintentá en unos segundos.',
+            error: 'El estado se actualizó pero no se pudo confirmar la reserva. Reintentá en unos segundos.',
             estado_actualizado: true,
           },
           { status: 500 },
         )
-      }
-
-      stockDescontado = true
-
-      // Consumir un uso del cupón, igual que hace el webhook de MP.
-      // usar_cupon también es service_role only (016_cupones.sql:78-80).
-      const { data: conCupon } = await supabase
-        .from('ordenes')
-        .select('cupon_codigo')
-        .eq('id', orden_id)
-        .maybeSingle()
-
-      if (conCupon?.cupon_codigo) {
-        const { error: errCupon } = await supabase.rpc('usar_cupon', {
-          p_codigo: conCupon.cupon_codigo,
-          p_orden_id: orden_id,
-        })
-        if (errCupon) {
-          console.error('admin-estado-orden: error usando cupón:', errCupon.message)
-        }
       }
 
       if (orden.estado_pago !== 'pagado' && resendConfigurado()) {
@@ -206,13 +208,31 @@ Deno.serve(async (req) => {
           console.error('admin-estado-orden: no se pudo enviar la confirmación:', err)
         }
       }
+
+      return json({
+        ok: true,
+        id: orden_id,
+        estado: nuevoEstado,
+        stock_descontado: true,
+        ya_pagada: false,
+      })
+    }
+
+    const { error: errUpdate } = await supabase
+      .from('ordenes')
+      .update({ estado: nuevoEstado })
+      .eq('id', orden_id)
+
+    if (errUpdate) {
+      console.error('admin-estado-orden: error actualizando orden:', errUpdate.message)
+      return json({ error: 'No se pudo actualizar el pedido.' }, { status: 500 })
     }
 
     return json({
       ok: true,
       id: orden_id,
       estado: nuevoEstado,
-      stock_descontado: stockDescontado,
+      stock_descontado: false,
       ya_pagada: orden.estado_pago === 'pagado',
     })
   } catch (err) {

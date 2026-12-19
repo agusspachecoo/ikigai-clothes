@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   getOrdenesAdmin,
   actualizarEstadoOrden,
@@ -241,6 +241,7 @@ function PedidoDetalle({
     error: null,
   })
   const [falloComprobante, setFalloComprobante] = useState(false)
+  const [copiadoTimerId, setCopiadoTimerId] = useState<number | null>(null)
 
   useEffect(() => {
     if (!mostrarComprobante) return
@@ -306,7 +307,8 @@ function PedidoDetalle({
     try {
       await navigator.clipboard.writeText(datosParaMicorreo())
       setCopiado(true)
-      window.setTimeout(() => setCopiado(false), 2000)
+      if (copiadoTimerId) window.clearTimeout(copiadoTimerId)
+      setCopiadoTimerId(window.setTimeout(() => setCopiado(false), 2000))
     } catch {
       setErrorMsg('No se pudieron copiar los datos. Copialos manualmente.')
     }

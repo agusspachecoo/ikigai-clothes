@@ -39,6 +39,7 @@ export function CommunitySection() {
   const carouselRef = useRef<HTMLDivElement>(null)
   const [fotos, setFotos] = useState<FotoDisplay[]>([])
   const [cargado, setCargado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const { puedeAnterior, puedeSiguiente, desplazar } = useCarruselFlechas(
     carouselRef,
@@ -49,7 +50,7 @@ export function CommunitySection() {
     let activo = true
 
     async function cargar() {
-      const { data } = await supabase
+      const { data, error: err } = await supabase
         .from('comunidad_fotos')
         .select('*')
         .eq('aprobado', true)
@@ -57,6 +58,13 @@ export function CommunitySection() {
         .order('created_at', { ascending: false })
 
       if (!activo) return
+
+      if (err) {
+        setError('No se pudieron cargar las fotos de la comunidad.')
+        setFotos([])
+        setCargado(true)
+        return
+      }
 
       const reales = (data ?? []) as ComunidadFoto[]
       if (reales.length > 0) {
@@ -140,6 +148,28 @@ export function CommunitySection() {
     )
   }
 
+  if (error) {
+    return (
+      <section className="max-w-[1600px] mx-auto px-3 sm:px-5 py-6">
+        <div className="bg-white rounded-sm border border-base-300/60 p-6 my-8">
+          <h2 className="text-2xl md:text-3xl font-bold mb-3">Nuestra Comunidad Vistiendo Ikigai!</h2>
+          <p className="text-sm text-error">{error}</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (fotos.length === 0) {
+    return (
+      <section className="max-w-[1600px] mx-auto px-3 sm:px-5 py-6">
+        <div className="bg-white rounded-sm border border-base-300/60 p-6 my-8">
+          <h2 className="text-2xl md:text-3xl font-bold mb-3">Nuestra Comunidad Vistiendo Ikigai!</h2>
+          <p className="text-sm opacity-70">Todavía no hay fotos aprobadas de la comunidad.</p>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className="max-w-[1600px] mx-auto px-3 sm:px-5 py-6">
       <div className="bg-white rounded-sm border border-base-300/60 p-6 my-8">
@@ -174,7 +204,6 @@ export function CommunitySection() {
                 >
                   <ImagenSegura
                     src={foto.img}
-                    carpeta="comunidad"
                     alt={
                       foto.handle
                         ? `Look de la comunidad de ${foto.autor} (${foto.handle})`
@@ -232,7 +261,6 @@ export function CommunitySection() {
           <div className="relative w-full max-w-[960px] flex items-center justify-center overflow-hidden">
             <ImagenSegura
               src={fotos[lightboxIndex].img}
-              carpeta="comunidad"
               alt={`Look de la comunidad de ${fotos[lightboxIndex].autor}`}
               decoding="async"
               className="max-w-full max-h-[85vh] rounded-lg object-contain select-none"

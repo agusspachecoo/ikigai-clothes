@@ -30,8 +30,8 @@ const PreguntasFrecuentes = lazy(() =>
   import('./pages/PreguntasFrecuentes').then((m) => ({ default: m.PreguntasFrecuentes })),
 )
 const Perfil = lazy(() => import('./pages/Perfil').then((m) => ({ default: m.Perfil })))
-const CheckoutGuard = lazy(() =>
-  import('./components/CheckoutGuard').then((m) => ({ default: m.CheckoutGuard })),
+const Checkout = lazy(() =>
+  import('./pages/Checkout').then((m) => ({ default: m.Checkout })),
 )
 const RestablecerPassword = lazy(() =>
   import('./pages/RestablecerPassword').then((m) => ({ default: m.RestablecerPassword })),
@@ -119,7 +119,7 @@ function App() {
             <Route path="/terminos-y-condiciones" element={<TerminosCondiciones />} />
             <Route path="/perfil" element={<Perfil />} />
             <Route path="/restablecer-password" element={<RestablecerPassword />} />
-            <Route path="/checkout" element={<CheckoutGuard />} />
+            <Route path="/checkout" element={<Checkout />} />
             <Route path="/checkout/success" element={<CheckoutResultado status="success" />} />
             <Route path="/checkout/failure" element={<CheckoutResultado status="failure" />} />
             <Route path="/checkout/pending" element={<CheckoutResultado status="pending" />} />

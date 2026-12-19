@@ -31,7 +31,6 @@ function TarjetaBloqueada({ imagen, revelado }: { imagen: string | null; revelad
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-200">
         {imagen && (
           <ImagenSegura
-            carpeta="productos"
             src={imagen}
             alt="Vista previa del próximo lanzamiento"
             loading="lazy"

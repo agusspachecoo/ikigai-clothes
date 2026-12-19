@@ -179,7 +179,6 @@ export function ProductosAdmin() {
                           <div className="avatar">
                             <div className="w-10 h-12 rounded-lg bg-base-300">
                               <ImagenSegura
-                                carpeta="productos"
                                 src={p.imagenes[0]}
                                 alt={`Foto de ${p.nombre}`}
                                 loading="lazy"

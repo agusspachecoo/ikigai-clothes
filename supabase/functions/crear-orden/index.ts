@@ -604,6 +604,38 @@ Deno.serve(async (req) => {
       return json({ error: 'No pudimos registrar los productos del pedido.' }, { status: 500 })
     }
 
+    const { error: errReserva } = await supabase.rpc('asegurar_reserva', {
+      p_orden_id: ordenId,
+      p_minutos: 30,
+    })
+
+    if (errReserva) {
+      console.error('Error reservando stock:', errReserva)
+      await supabase.from('ordenes').delete().eq('id', ordenId)
+      return json(
+        { error: 'No hay stock suficiente para completar el pedido. Revisá tu carrito.' },
+        { status: 409 },
+      )
+    }
+
+    if (codigoCupon) {
+      const { error: errReservaCupon } = await supabase.rpc('asegurar_cupon', {
+        p_codigo: codigoCupon,
+        p_orden_id: ordenId,
+        p_minutos: 30,
+      })
+
+      if (errReservaCupon) {
+        console.error('Error reservando cupón:', errReservaCupon)
+        await supabase.rpc('liberar_reserva', { p_orden_id: ordenId })
+        await supabase.from('ordenes').delete().eq('id', ordenId)
+        return json(
+          { error: 'El cupón ya no está disponible. Revisá tu carrito e intentá de nuevo.' },
+          { status: 409 },
+        )
+      }
+    }
+
     if (resendConfigurado()) {
       try {
         const ordenEmail = await cargarOrdenParaEmail(supabase, ordenId)

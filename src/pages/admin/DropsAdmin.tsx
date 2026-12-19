@@ -219,7 +219,6 @@ export function DropsAdmin() {
                             <div className="w-8 h-10 rounded bg-base-300">
                               {p.imagenes[0] && (
                                 <ImagenSegura
-                                  carpeta="productos"
                                   src={p.imagenes[0]}
                                   alt={p.nombre}
                                   className="object-cover"

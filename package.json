@@ -7,8 +7,6 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "sitemap": "node scripts/generar-sitemap.mjs",
-    "micorreo:rates": "node scripts/probar-micorreo-rates.mjs",
-    "mapeo:micorreo": "node scripts/probar-mapeo-micorreo.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "postbuild": "node scripts/generar-sitemap.mjs",
@@ -21,8 +19,7 @@
     "heic2any": "^0.0.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.3",
-    "resend": "^6.37.0"
+    "react-router-dom": "^7.18.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

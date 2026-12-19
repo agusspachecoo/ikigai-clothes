@@ -27,7 +27,6 @@ export function ProductCard({
           <figure className="w-full aspect-[3/4] relative bg-neutral-100 m-0 p-0 overflow-hidden shrink-0">
             {producto.imagenes[0] && (
               <ImagenSegura
-                carpeta="productos"
                 src={producto.imagenes[0]}
                 alt="Vista previa de un próximo lanzamiento"
                 loading="lazy"
@@ -92,7 +91,6 @@ export function ProductCard({
         <figure className="w-full aspect-[3/4] relative bg-neutral-100 m-0 p-0 overflow-hidden shrink-0">
           {producto.imagenes[0] && (
             <ImagenSegura
-              carpeta="productos"
               src={producto.imagenes[0]}
               alt={`${producto.nombre} de ${producto.categoria}, vista frontal`}
               loading="lazy"
@@ -105,7 +103,6 @@ export function ProductCard({
           )}
           {producto.imagenes[1] && (
             <ImagenSegura
-              carpeta="productos"
               src={producto.imagenes[1]}
               alt=""
               aria-hidden="true"

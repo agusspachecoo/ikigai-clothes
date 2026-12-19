@@ -12,7 +12,11 @@ dist
 dist-ssr
 *.local
 
-# Supabase Edge Functions local secrets
+# Env files
+.env
+.env.*
+!.env.example
+.env.local
 supabase/functions/.env
 
 # Editor directories and files
@@ -25,5 +29,6 @@ supabase/functions/.env
 *.njsproj
 *.sln
 *.sw?
+
+# Vercel
 .vercel
-.env.local

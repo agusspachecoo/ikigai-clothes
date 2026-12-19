@@ -31,19 +31,22 @@ function calcular(objetivo: number): Countdown {
 /** Cuenta regresiva a una fecha ISO. Se actualiza cada segundo. */
 export function useCountdown(fecha: string | null | undefined): Countdown {
   const objetivo = useMemo(() => (fecha ? new Date(fecha).getTime() : NaN), [fecha])
-  const [estado, setEstado] = useState<Countdown>(() => calcular(objetivo))
+  const [, setTick] = useState(0)
 
   useEffect(() => {
-    if (!Number.isFinite(objetivo) || objetivo - Date.now() <= 0) return
+    if (!Number.isFinite(objetivo)) return
 
     const id = window.setInterval(() => {
       const siguiente = calcular(objetivo)
-      setEstado(siguiente)
-      if (siguiente.terminado) window.clearInterval(id)
+      if (siguiente.terminado) {
+        window.clearInterval(id)
+      } else {
+        setTick((t) => t + 1)
+      }
     }, 1000)
 
     return () => window.clearInterval(id)
   }, [objetivo])
 
-  return estado
+  return calcular(objetivo)
 }

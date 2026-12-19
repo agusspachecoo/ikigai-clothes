@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   comprimirImagen,
   blobToFile,
@@ -50,6 +50,34 @@ export function ImageUploader({
   const [progreso, setProgreso] = useState<{ actual: number; total: number } | null>(null)
   const [previewsLocales, setPreviewsLocales] = useState<string[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
+  const previewLocalRef = useRef<string | null>(null)
+  const previewsLocalesRef = useRef<string[]>([])
+
+  useEffect(() => {
+    return () => {
+      if (previewLocalRef.current) URL.revokeObjectURL(previewLocalRef.current)
+      previewsLocalesRef.current.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [])
+
+  function setPreviewLocalSeguro(url: string | null) {
+    if (previewLocalRef.current && previewLocalRef.current !== url) {
+      URL.revokeObjectURL(previewLocalRef.current)
+    }
+    previewLocalRef.current = url
+    setPreviewLocal(url)
+  }
+
+  function agregarPreviewLocal(url: string) {
+    previewsLocalesRef.current.push(url)
+    setPreviewsLocales((prev) => [...prev, url])
+  }
+
+  function limpiarPreviewsLocales() {
+    previewsLocalesRef.current.forEach((url) => URL.revokeObjectURL(url))
+    previewsLocalesRef.current = []
+    setPreviewsLocales([])
+  }
 
   const mostrarImagen = previewLocal ?? imagenActual
   const omitirCompresion = carpeta === 'banners'
@@ -84,12 +112,12 @@ export function ImageUploader({
       let archivoFinal = preparado
 
       if (omitirCompresion) {
-        setPreviewLocal(URL.createObjectURL(preparado))
+        setPreviewLocalSeguro(URL.createObjectURL(preparado))
         setInfo(`Original sin comprimir: ${tamañoEnKB(preparado.size)}`)
       } else {
         const blob = await comprimirImagen(preparado, compresion)
         archivoFinal = blobToFile(blob, preparado.name)
-        setPreviewLocal(URL.createObjectURL(blob))
+        setPreviewLocalSeguro(URL.createObjectURL(blob))
         setInfo(
           archivo.size > blob.size
             ? `Comprimida: ${tamañoEnKB(archivo.size)} → ${tamañoEnKB(blob.size)}`
@@ -147,7 +175,7 @@ export function ImageUploader({
             previewUrl = URL.createObjectURL(blob)
           }
 
-          setPreviewsLocales((prev) => [...prev, previewUrl])
+          agregarPreviewLocal(previewUrl)
           const { url, error: errUpload } = await subirImagen(archivoFinal, carpeta)
           if (errUpload || !url) {
             errores.push(`No se pudo subir "${archivo.name}": ${errUpload ?? 'error desconocido'}`)
@@ -177,7 +205,7 @@ export function ImageUploader({
     } finally {
       setSubiendo(false)
       setProgreso(null)
-      setPreviewsLocales([])
+      limpiarPreviewsLocales()
     }
   }
 
@@ -240,7 +268,6 @@ export function ImageUploader({
         {mostrarImagen && !multiple ? (
           <ImagenSegura
             src={mostrarImagen}
-            carpeta={carpeta}
             alt=""
             className="w-full h-full object-cover"
           />
@@ -286,7 +313,7 @@ export function ImageUploader({
             type="button"
             onClick={(e) => {
               e.stopPropagation()
-              setPreviewLocal(null)
+              setPreviewLocalSeguro(null)
               setInfo(null)
               onUrl?.('')
             }}

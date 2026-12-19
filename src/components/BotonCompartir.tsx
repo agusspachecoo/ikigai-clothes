@@ -1,9 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** Comparte el producto: Web Share si existe, si no copia el enlace. */
 export function BotonCompartir({ titulo, texto }: { titulo: string; texto?: string }) {
   const [compartido, setCompartido] = useState(false)
   const enlace = typeof window !== 'undefined' ? window.location.href : ''
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current)
+    }
+  }, [])
 
   async function compartir() {
     const datos = { title: titulo, text: texto ?? titulo, url: enlace }
@@ -14,7 +21,8 @@ export function BotonCompartir({ titulo, texto }: { titulo: string; texto?: stri
       }
       await navigator.clipboard.writeText(enlace)
       setCompartido(true)
-      window.setTimeout(() => setCompartido(false), 2000)
+      if (timerRef.current) window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => setCompartido(false), 2000)
     } catch {
       // El usuario canceló el share o el navegador no lo soporta.
     }

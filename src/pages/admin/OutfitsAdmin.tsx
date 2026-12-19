@@ -98,7 +98,6 @@ export function OutfitsAdmin() {
             <div key={o.id} className={`card bg-base-100 shadow-sm overflow-hidden ${o.activo ? '' : 'opacity-50'}`}>
               <figure className="aspect-[9/16] bg-base-300">
                 <ImagenSegura
-                  carpeta="outfits"
                   src={o.imagen_portada}
                   alt={`Portada del look ${o.nombre}`}
                   loading="lazy"
@@ -308,14 +307,14 @@ function OutfitFormModal({ outfit, productos, onCerrar, onGuardado }: FormProps)
           <div>
             <p className="font-semibold text-sm mb-2 text-gray-900">Imagen de portada (vertical 9:16, tipo selfie de vestidor)</p>
             <div className="max-w-xs">
-              <ImageUploader
-                carpeta="outfits"
-                imagenActual={form.imagen_portada}
-                onUrl={(url) => setForm((f) => ({ ...f, imagen_portada: url }))}
-                proporcion="vertical"
-                altoMinimo="h-64"
-                texto="Elegí o arrastrá la imagen de portada"
-              />
+            <ImageUploader
+              carpeta="outfits"
+              imagenActual={form.imagen_portada}
+              onUrl={(url) => setForm((f) => ({ ...f, imagen_portada: url }))}
+              proporcion="vertical"
+              altoMinimo="h-64"
+              texto="Elegí o arrastrá la imagen de portada"
+            />
             </div>
           </div>
 
@@ -342,7 +341,6 @@ function OutfitFormModal({ outfit, productos, onCerrar, onGuardado }: FormProps)
                       } ${p.activo ? '' : 'opacity-50'}`}
                     >
                       <ImagenSegura
-                        carpeta="outfits"
                         src={p.imagenes[0]}
                         alt={`Foto de ${p.nombre}`}
                         loading="lazy"

@@ -195,14 +195,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     itemsRef.current = items
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    } catch {
+      // ignorar quota/blocked storage
+    }
   }, [items])
 
   useEffect(() => {
-    if (cupon) {
-      localStorage.setItem(CUPON_STORAGE_KEY, JSON.stringify(cupon))
-    } else {
-      localStorage.removeItem(CUPON_STORAGE_KEY)
+    try {
+      if (cupon) {
+        localStorage.setItem(CUPON_STORAGE_KEY, JSON.stringify(cupon))
+      } else {
+        localStorage.removeItem(CUPON_STORAGE_KEY)
+      }
+    } catch {
+      // ignorar quota/blocked storage
     }
   }, [cupon])
 

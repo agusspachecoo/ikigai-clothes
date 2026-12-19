@@ -3,10 +3,12 @@ import { supabase } from './supabase'
 export interface CuponAplicado {
   codigo: string
   descripcion: string | null
-  tipo: 'porcentaje' | 'fijo'
-  valor: number
+  tipo?: 'porcentaje' | 'fijo'
+  valor?: number
   /** Tope del descuento en pesos; el backend nunca descuenta más que esto */
-  descuento_maximo: number | null
+  descuento_maximo?: number
+  /** Descuento ya calculado por el backend; si viene, se prefiere al recálculo local. */
+  descuentoFijo?: number
 }
 
 export type ResultadoCupon =
@@ -24,8 +26,12 @@ export function calcularDescuentoCupon(
 ): number {
   if (!cupon || subtotal <= 0) return 0
 
+  if (cupon.descuentoFijo != null) {
+    return Math.max(0, Math.min(Math.round(Number(cupon.descuentoFijo) * 100) / 100, subtotal))
+  }
+
   let descuento =
-    cupon.tipo === 'porcentaje' ? (subtotal * Number(cupon.valor)) / 100 : Number(cupon.valor)
+    cupon.tipo === 'porcentaje' ? (subtotal * Number(cupon.valor ?? 0)) / 100 : Number(cupon.valor ?? 0)
 
   if (cupon.descuento_maximo != null) {
     descuento = Math.min(descuento, Number(cupon.descuento_maximo))

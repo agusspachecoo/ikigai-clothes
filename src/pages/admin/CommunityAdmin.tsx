@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getComunidadFotosAdmin,
   eliminarComunidadFoto,
@@ -22,6 +22,21 @@ export function CommunityAdmin() {
   const [instagram, setInstagram] = useState('')
   const [subiendo, setSubiendo] = useState(false)
   const [errorSubir, setErrorSubir] = useState<string | null>(null)
+  const vistaPreviaRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (vistaPreviaRef.current) URL.revokeObjectURL(vistaPreviaRef.current)
+    }
+  }, [])
+
+  function actualizarVistaPrevia(url: string | null) {
+    if (vistaPreviaRef.current && vistaPreviaRef.current !== url) {
+      URL.revokeObjectURL(vistaPreviaRef.current)
+    }
+    vistaPreviaRef.current = url
+    setVistaPrevia(url)
+  }
 
   useEffect(() => {
     let activo = true
@@ -53,7 +68,7 @@ export function CommunityAdmin() {
     const blob = await comprimirImagen(file, { maxWidth: 1200, quality: 0.8 })
     const comprimido = blobToFile(blob, file.name)
     setArchivo(comprimido)
-    setVistaPrevia(URL.createObjectURL(comprimido))
+    actualizarVistaPrevia(URL.createObjectURL(comprimido))
   }
 
   async function handleSubir(e: React.FormEvent) {
@@ -82,7 +97,7 @@ export function CommunityAdmin() {
       if (errInsert) throw new Error(errInsert)
 
       setArchivo(null)
-      setVistaPrevia(null)
+      actualizarVistaPrevia(null)
       setNombreUsuario('')
       setInstagram('')
       setNotificacion('Foto subida y publicada')
@@ -214,7 +229,6 @@ export function CommunityAdmin() {
                   <figure className="aspect-[9/16] bg-base-300 overflow-hidden">
                     <ImagenSegura
                       src={f.imagen_url}
-                      carpeta="comunidad"
                       alt={`Foto enviada por ${f.nombre_usuario}`}
                       loading="lazy"
                       decoding="async"

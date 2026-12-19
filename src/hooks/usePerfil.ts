@@ -37,7 +37,7 @@ export function usePerfil(userId: string | undefined) {
       if (!cancelled) {
         if (error) {
           console.error('No se pudo leer el perfil:', error.message)
-          setErrorPerfil(error.message)
+          setErrorPerfil('No se pudo cargar tu perfil. Intentá de nuevo.')
         } else if (data) {
           setPerfil(data as Perfil)
         }

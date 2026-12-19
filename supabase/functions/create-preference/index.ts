@@ -471,6 +471,35 @@ Deno.serve(async (req) => {
       )
     }
 
+    const { error: errReserva } = await supabase.rpc('asegurar_reserva', {
+      p_orden_id: ordenId,
+      p_minutos: 30,
+    })
+
+    if (errReserva) {
+      console.error('Error asegurando reserva antes de pagar:', errReserva)
+      return json(
+        { error: 'No pudimos reservar el stock para este pedido. Revisá el carrito e intentá de nuevo.' },
+        { status: 409 },
+      )
+    }
+
+    if (codigoCupon) {
+      const { error: errReservaCupon } = await supabase.rpc('asegurar_cupon', {
+        p_codigo: codigoCupon,
+        p_orden_id: ordenId,
+        p_minutos: 30,
+      })
+
+      if (errReservaCupon) {
+        console.error('Error asegurando cupón antes de pagar:', errReservaCupon)
+        return json(
+          { error: 'El cupón ya no está disponible. Volvé al carrito e intentá de nuevo.' },
+          { status: 409 },
+        )
+      }
+    }
+
     // API oficial de Mercado Pago (Checkout Pro): crear preferencia
     const mpItems = itemsResueltos.map((i) => ({
       id: i.producto_id,

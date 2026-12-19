@@ -53,7 +53,6 @@ export function Producto() {
   const [modalConflictoAbierto, setModalConflictoAbierto] = useState(false)
   const [errorCarrito, setErrorCarrito] = useState<string | null>(null)
   const [fotoResena, setFotoResena] = useState<File | null>(null)
-  const [vistaPreviaResena, setVistaPreviaResena] = useState<string | null>(null)
   const [subiendoResena, setSubiendoResena] = useState(false)
   const [errorResena, setErrorResena] = useState<string | null>(null)
   const [exitoResena, setExitoResena] = useState(false)
@@ -146,7 +145,8 @@ export function Producto() {
   // Al navegar entre productos (mismo componente, sin remount) hay que resetear
   // todo el estado local para no mostrar datos stale del producto anterior.
   const idProducto = id ?? null
-   
+  const [vistaPreviaResena, setVistaPreviaResena] = useState<string | null>(null)
+
   const estadoReseteadoId = useRef(idProducto)
   useEffect(() => {
     if (estadoReseteadoId.current !== idProducto) {
@@ -163,7 +163,7 @@ export function Producto() {
       setZoomScale(1)
       setZoomPos({ x: 0, y: 0 })
     }
-  }, [idProducto])
+  }, [idProducto, setVistaPreviaResena])
 
   // La navegación entre productos reutiliza este componente: sin esto se
   // mantiene el scroll de la página anterior.
@@ -197,7 +197,7 @@ export function Producto() {
     return () => document.removeEventListener('keydown', onKey)
   }, [zoomAbierto, producto?.imagenes.length])
 
-  const { resenas, insertarResena } = useResenas(id ?? null)
+  const { resenas, error: errorResenas, insertarResena } = useResenas(id ?? null)
   const { variantes: variantesColor, loading: cargandoVariantes } = useVariantesColor(
     producto?.grupo_modelo,
     id ?? null,
@@ -232,6 +232,12 @@ export function Producto() {
   })
 
   useEffect(() => {
+    return () => {
+      if (vistaPreviaResena) URL.revokeObjectURL(vistaPreviaResena)
+    }
+  }, [vistaPreviaResena, setVistaPreviaResena])
+
+  useEffect(() => {
     if (user && !formResena.nombre_usuario) {
       const nombreSugerido =
         user.user_metadata?.full_name ??
@@ -241,7 +247,7 @@ export function Producto() {
       if (nombreSugerido) {
         // Prefill del nombre al iniciar sesión en plena navegación.
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setFormResena(f => ({ ...f, nombre_usuario: nombreSugerido }))
+        setFormResena((f) => ({ ...f, nombre_usuario: nombreSugerido }))
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,8 +258,10 @@ export function Producto() {
     if (!file) return
     const blob = await comprimirImagen(file, { maxWidth: 1200, quality: 0.8 })
     const comprimido = blobToFile(blob, file.name)
+    if (vistaPreviaResena) URL.revokeObjectURL(vistaPreviaResena)
+    const url = URL.createObjectURL(comprimido)
     setFotoResena(comprimido)
-    setVistaPreviaResena(URL.createObjectURL(comprimido))
+    setVistaPreviaResena(url)
   }
 
   if (loading) {
@@ -442,7 +450,6 @@ export function Producto() {
                         onClick={() => setImagenActiva(i)}
                       >
                         <ImagenSegura
-                          carpeta="productos"
                           src={img}
                           alt=""
                           loading="lazy"
@@ -470,7 +477,6 @@ export function Producto() {
                           onClick={() => setImagenActiva(i)}
                         >
                           <ImagenSegura
-                            carpeta="productos"
                             src={img}
                             alt=""
                             loading="lazy"
@@ -491,7 +497,6 @@ export function Producto() {
                         }}
                       >
                         <ImagenSegura
-                          carpeta="productos"
                           src={producto.imagenes[maxVisibles - 1]}
                           alt=""
                           loading="lazy"
@@ -525,7 +530,6 @@ export function Producto() {
                 >
                   <ImagenSegura
                     key={imagenActiva}
-                    carpeta="productos"
                     src={producto.imagenes[imagenActiva]}
                     alt={
                       imagenActiva === 0
@@ -560,7 +564,6 @@ export function Producto() {
                       onClick={() => setImagenActiva(i)}
                     >
                       <ImagenSegura
-                        carpeta="productos"
                         src={img}
                         alt=""
                         loading="lazy"
@@ -586,7 +589,6 @@ export function Producto() {
                         onClick={() => setImagenActiva(i)}
                       >
                         <ImagenSegura
-                          carpeta="productos"
                           src={img}
                           alt=""
                           loading="lazy"
@@ -607,7 +609,6 @@ export function Producto() {
                       }}
                     >
                       <ImagenSegura
-                        carpeta="productos"
                         src={producto.imagenes[maxVisibles - 1]}
                         alt=""
                         loading="lazy"
@@ -960,6 +961,10 @@ export function Producto() {
           </div>
         )}
 
+        {errorResenas && (
+          <p className="mb-4 text-sm text-error">No se pudieron cargar las reseñas.</p>
+        )}
+
         {/* Lista de reseñas */}
         {resenas.length === 0 ? (
           <p className="opacity-60">No hay reseñas todavía. Sé el primero en comentar.</p>
@@ -997,7 +1002,6 @@ export function Producto() {
                         >
                           <ImagenSegura
                             src={foto}
-                            carpeta="reviews"
                             alt={`Foto ${i + 1} de la reseña de ${r.nombre_usuario}`}
                             loading="lazy"
                             decoding="async"
@@ -1056,7 +1060,6 @@ export function Producto() {
           <ImagenSegura
             key={`${lightboxResena.resenaId}-${lightboxResena.index}`}
             src={lightboxResena.urls[lightboxResena.index]}
-            carpeta="reviews"
             alt="Foto de la reseña ampliada"
             decoding="async"
             className="max-w-full max-h-[90vh] rounded-lg object-contain select-none animate-image-in"
@@ -1125,7 +1128,6 @@ export function Producto() {
           <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
             <ImagenSegura
               key={imagenActiva}
-              carpeta="productos"
               src={producto.imagenes[imagenActiva]}
               alt={`${producto.nombre} ampliada`}
               decoding="async"

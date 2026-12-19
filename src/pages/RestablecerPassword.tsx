@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/auth'
 import { useSeo } from '../hooks/useSeo'
 import { AuthAlert } from '../components/AuthAlert'
 import { AuthField } from '../components/AuthField'
+import { leerRecuperacionDeUrl, limpiarTokensDeUrl } from '../lib/authUrls'
 
 export function RestablecerPassword() {
   useSeo({ title: 'Restablecer contraseña · Ikigai Clothes', noindex: true })
@@ -14,6 +15,14 @@ export function RestablecerPassword() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [listo, setListo] = useState(false)
+  const datos = leerRecuperacionDeUrl()
+  const [errorUrl] = useState<string | null>(datos.errorDescription ?? null)
+
+  useEffect(() => {
+    if (datos.esRecuperacion) {
+      limpiarTokensDeUrl()
+    }
+  }, [datos.esRecuperacion])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -81,7 +90,9 @@ export function RestablecerPassword() {
             <AuthPageHeading
               center
               title="Enlace inválido o vencido"
-              description="El enlace de recuperación ya no es válido. Pedí uno nuevo para definir tu contraseña."
+              description={
+                errorUrl || 'El enlace de recuperación ya no es válido. Pedí uno nuevo para definir tu contraseña.'
+              }
             />
           </div>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

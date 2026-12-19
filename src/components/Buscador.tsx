@@ -19,6 +19,7 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
   const [loading, setLoading] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const timerRef = useRef<number | null>(null)
+  const requestRef = useRef(0)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -42,12 +43,14 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
     if (timerRef.current) window.clearTimeout(timerRef.current)
 
     if (!texto) {
+      requestRef.current += 1
       setSugerencias([])
       setLoading(false)
       setAbierto(false)
       return
     }
 
+    const requestId = ++requestRef.current
     setLoading(true)
     timerRef.current = window.setTimeout(async () => {
       const termino = texto.replace(/["'%\\]/g, '')
@@ -60,6 +63,8 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
           .limit(6),
         supabase.rpc('productos_proximos', { p_buscar: termino || null }),
       ])
+
+      if (requestId !== requestRef.current) return
 
       const normales = filtrarProductosPublicables((res.data ?? []) as ProductoConStock[])
       const ocultos = ((prox?.data ?? []) as Omit<ProductoConStock, 'variaciones_stock'>[]).map(

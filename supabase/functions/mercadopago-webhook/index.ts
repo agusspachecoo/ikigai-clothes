@@ -26,116 +26,247 @@ function getSupabaseAdmin() {
   return createClient(url, key)
 }
 
+function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder()
+  const aa = encoder.encode(a)
+  const bb = encoder.encode(b)
+  if (aa.length !== bb.length) return false
+  let diff = 0
+  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i]
+  return diff === 0
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(message))
+  return Array.from(new Uint8Array(signature))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+function parseSignatureHeader(header: string): { ts: string; v1: string } | null {
+  const parts = header.split(',').map((p) => p.trim()).filter(Boolean)
+  let ts = ''
+  let v1 = ''
+  for (const part of parts) {
+    const [k, ...rest] = part.split('=')
+    const value = rest.join('=').trim()
+    if (k?.trim() === 'ts') ts = value
+    if (k?.trim() === 'v1') v1 = value
+  }
+  if (!ts || !v1) return null
+  return { ts, v1 }
+}
+
+function toCents(value: unknown): number | null {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null
+    const negative = value < 0
+    const fixed = Math.abs(value).toFixed(2)
+    const [whole, frac = '00'] = fixed.split('.')
+    const cents = Number(whole) * 100 + Number(frac)
+    return negative ? -cents : cents
+  }
+  if (typeof value === 'string') {
+    const s = value.trim()
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return null
+    const negative = s.startsWith('-')
+    const clean = negative ? s.slice(1) : s
+    const [whole, frac = ''] = clean.split('.')
+    const frac2 = (frac + '00').slice(0, 2)
+    if (frac.length > 2 && /[1-9]/.test(frac.slice(2))) return null
+    const cents = Number(whole) * 100 + Number(frac2)
+    return negative ? -cents : cents
+  }
+  return null
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
-    const payload = await req.json()
+    const secret = Deno.env.get('MERCADOPAGO_WEBHOOK_SECRET')
+    if (!secret) {
+      console.error('mercadopago-webhook: falta MERCADOPAGO_WEBHOOK_SECRET')
+      return json({ ok: false, error: 'Configuración incompleta.' }, { status: 500 })
+    }
 
-    // Estructura típica: { type: "payment", data: { id: 12345678 }, ... }
-    const paymentId = payload?.data?.id ?? payload?.id
-    if (!paymentId) {
-      return json({ ok: false, error: 'Sin payment_id en el webhook.' }, { status: 400 })
+    const payload = await req.json().catch(() => null)
+    if (!payload || typeof payload !== 'object') {
+      return json({ ok: false, error: 'Payload inválido.' }, { status: 400 })
+    }
+
+    const paymentIdRaw = (payload as Record<string, unknown>)?.data && typeof (payload as Record<string, unknown>).data === 'object'
+      ? ((payload as Record<string, unknown>).data as Record<string, unknown>).id
+      : (payload as Record<string, unknown>).id
+    const paymentId = paymentIdRaw === undefined || paymentIdRaw === null ? '' : String(paymentIdRaw).trim()
+    const xRequestId = req.headers.get('x-request-id')?.trim() ?? ''
+    const signatureHeader = req.headers.get('x-signature')?.trim() ?? ''
+    const parsedSig = parseSignatureHeader(signatureHeader)
+
+    if (!paymentId || !xRequestId || !parsedSig?.ts || !parsedSig?.v1) {
+      return json({ ok: false, error: 'Firma inválida.' }, { status: 401 })
+    }
+
+    const manifest = `id:${paymentId};request-id:${xRequestId};ts:${parsedSig.ts};`
+    const expected = await hmacSha256Hex(secret, manifest)
+    if (!timingSafeEqual(expected, parsedSig.v1.toLowerCase())) {
+      return json({ ok: false, error: 'Firma inválida.' }, { status: 401 })
+    }
+
+    const payloadType = (payload as Record<string, unknown>).type
+    if (payloadType !== undefined && payloadType !== 'payment') {
+      return json({ ok: true, ignored: true })
     }
 
     const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN')
     if (!accessToken) {
-      return json({ ok: false, error: 'MERCADOPAGO_ACCESS_TOKEN no configurado.' }, { status: 500 })
+      console.error('mercadopago-webhook: falta MERCADOPAGO_ACCESS_TOKEN')
+      return json({ ok: false, error: 'Configuración incompleta.' }, { status: 500 })
     }
 
-    // Consultar el estado real del pago en Mercado Pago
     const mpRes = await fetch(
-      `https://api.mercadopago.com/v1/payments/${String(paymentId)}`,
+      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
       {
         headers: { Authorization: `Bearer ${accessToken}` },
       },
     )
 
     if (!mpRes.ok) {
-      console.error('MP payments lookup error:', mpRes.status, await mpRes.text())
-      return json({ ok: false, status: mpRes.status }, { status: mpRes.status })
+      console.error('MP payments lookup error:', mpRes.status)
+      return json({ ok: false, error: 'No se pudo validar el pago.' }, { status: 502 })
     }
 
     const payment = await mpRes.json()
-    const ordenId = payment?.external_reference
+    const ordenId = typeof payment?.external_reference === 'string' ? payment.external_reference : ''
     if (!ordenId) {
-      return json({ ok: true }) // pago sin orden vinculada: ignorar
+      return json({ ok: true })
+    }
+
+    const montoPagado = Number(payment?.transaction_amount)
+    if (!Number.isFinite(montoPagado) || montoPagado <= 0) {
+      return json({ ok: false, error: 'Pago inválido.' }, { status: 400 })
+    }
+    if (payment?.currency_id !== 'ARS') {
+      return json({ ok: false, error: 'Moneda inválida.' }, { status: 400 })
     }
 
     const supabase = getSupabaseAdmin()
 
-    const { data: orden } = await supabase
+    const { data: orden, error: ordenError } = await supabase
       .from('ordenes')
-      .select('monto_total, estado_pago, cupon_codigo')
+      .select('monto_total, estado_pago, mp_payment_id')
       .eq('id', ordenId)
       .maybeSingle()
 
-    if (!orden) {
-      return json({ ok: true }) // orden inexistente: ignorar
+    if (ordenError) {
+      console.error('mercadopago-webhook: error leyendo orden:', ordenError.message)
+      return json({ ok: false, error: 'No se pudo procesar el webhook.' }, { status: 500 })
     }
 
-    // Doble verificación del monto pagado vs el total del pedido
-    const montoPagado = Number(payment?.transaction_amount)
-    if (Number.isFinite(montoPagado) && Math.round(montoPagado) !== Math.round(Number(orden.monto_total))) {
+    if (!orden) {
+      return json({ ok: true })
+    }
+
+    const montoPagadoCents = toCents(montoPagado)
+    const montoOrdenCents = toCents(orden.monto_total)
+    if (montoPagadoCents === null || montoOrdenCents === null || montoPagadoCents !== montoOrdenCents) {
       return json({ ok: false, error: 'El monto pagado no coincide con el pedido.' }, { status: 409 })
     }
 
-    const estadoPago = payment?.status
-    const yaEstabaPagada = orden.estado_pago === 'pagado'
-    const updateData: Record<string, unknown> = {
-      mp_payment_id: String(paymentId),
-      mp_pago_detalle: payment,
-      updated_at: new Date().toISOString(),
-    }
+    const estadoPagoMp = String(payment?.status ?? '')
+    const mpPaymentId = String(paymentId)
+    const yaProcesado = orden.mp_payment_id === mpPaymentId && orden.estado_pago === 'pagado'
 
-    if (estadoPago === 'approved') {
-      updateData.estado_pago = 'pagado'
-      updateData.estado = 'pagado'
-    } else if (estadoPago === 'rejected' || estadoPago === 'cancelled') {
-      updateData.estado_pago = 'fallido'
-    } else {
-      updateData.estado_pago = 'pendiente'
-    }
-
-    // Evitar actualizaciones innecesarias si ya está pagado
-    if (orden.estado_pago !== 'pagado' || estadoPago === 'approved') {
-      const { error } = await supabase.from('ordenes').update(updateData).eq('id', ordenId)
-      if (error) {
-        console.error('Supabase update error:', error)
-        return json({ ok: false, error: error.message }, { status: 500 })
+    if (estadoPagoMp === 'approved') {
+      if (yaProcesado) {
+        return json({ ok: true, status: estadoPagoMp, duplicado: true })
       }
 
-      // Pago aprobado: descontar stock de las prendas (idempotente, ver migración 005)
-      if (estadoPago === 'approved') {
-        const { error: errorStock } = await supabase.rpc('descontar_stock', {
+      const { data: actualizada, error: errUpdate } = await supabase
+        .from('ordenes')
+        .update({
+          mp_payment_id: mpPaymentId,
+          mp_pago_detalle: payment,
+          estado_pago: 'pagado',
+          estado: 'pagado',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', ordenId)
+        .neq('estado_pago', 'pagado')
+        .select('id')
+        .maybeSingle()
+
+      if (errUpdate) {
+        console.error('mercadopago-webhook: error actualizando orden:', errUpdate.message)
+        return json({ ok: false, error: 'No se pudo procesar el webhook.' }, { status: 500 })
+      }
+
+      if (actualizada) {
+        const { error: errorStock } = await supabase.rpc('confirmar_reserva', {
           p_orden_id: ordenId,
         })
         if (errorStock) {
-          console.error('descontar_stock error:', errorStock)
-          return json({ ok: false, error: errorStock.message }, { status: 500 })
+          console.error('mercadopago-webhook: confirmar_reserva error:', errorStock.message)
+          return json({ ok: false, error: 'No se pudo confirmar la reserva.' }, { status: 500 })
         }
 
-        // Consumir un uso del cupón (idempotente por pedido, ver migración 016)
-        if (orden.cupon_codigo) {
-          const { error: errorCupon } = await supabase.rpc('usar_cupon', {
-            p_codigo: orden.cupon_codigo,
-            p_orden_id: ordenId,
-          })
-          if (errorCupon) console.error('usar_cupon error:', errorCupon)
-        }
-
-        if (!yaEstabaPagada && resendConfigurado()) {
+        if (resendConfigurado()) {
           try {
             const ordenEmail = await cargarOrdenParaEmail(supabase, ordenId)
             if (ordenEmail) await enviarConfirmacionPedido(ordenEmail)
           } catch (err) {
-            console.error('No se pudo enviar la confirmación de pago:', err)
+            console.error('mercadopago-webhook: no se pudo enviar confirmación:', err)
           }
         }
       }
+
+      return json({ ok: true, status: estadoPagoMp })
     }
 
-    return json({ ok: true, status: estadoPago })
+    if (estadoPagoMp === 'rejected' || estadoPagoMp === 'cancelled') {
+      const { error: errUpdate } = await supabase
+        .from('ordenes')
+        .update({
+          mp_payment_id: mpPaymentId,
+          mp_pago_detalle: payment,
+          estado_pago: 'fallido',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', ordenId)
+        .neq('estado_pago', 'pagado')
+
+      if (errUpdate) {
+        console.error('mercadopago-webhook: error actualizando orden rechazada:', errUpdate.message)
+        return json({ ok: false, error: 'No se pudo procesar el webhook.' }, { status: 500 })
+      }
+      return json({ ok: true, status: estadoPagoMp })
+    }
+
+    const { error: errUpdate } = await supabase
+      .from('ordenes')
+      .update({
+        mp_payment_id: mpPaymentId,
+        mp_pago_detalle: payment,
+        estado_pago: 'pendiente',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', ordenId)
+      .neq('estado_pago', 'pagado')
+
+    if (errUpdate) {
+      console.error('mercadopago-webhook: error actualizando orden pendiente:', errUpdate.message)
+      return json({ ok: false, error: 'No se pudo procesar el webhook.' }, { status: 500 })
+    }
+
+    return json({ ok: true, status: estadoPagoMp })
   } catch (err) {
     console.error('mercadopago-webhook error:', err)
     return json({ ok: false, error: 'Error inesperado en el webhook.' }, { status: 500 })

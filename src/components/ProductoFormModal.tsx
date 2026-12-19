@@ -654,7 +654,6 @@ export function ProductoFormModal({
                       <div className="relative aspect-[9/16] rounded-lg overflow-hidden border-2 border-neutral-300 bg-neutral-100">
                         <ImagenSegura
                           src={url}
-                          carpeta="productos"
                           alt={`Imagen ${i + 1} del producto`}
                           className="w-full h-full object-cover"
                         />

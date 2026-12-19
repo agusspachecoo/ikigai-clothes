@@ -1,13 +1,46 @@
-export const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+const DEFAULT_PROD_ORIGINS = ['https://ikigai-clothes.vercel.app']
+
+function parseAllowedOrigins(): string[] {
+  const env = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return [...new Set([...DEFAULT_PROD_ORIGINS, ...env])]
 }
 
-export function json(data: unknown, init: ResponseInit = {}) {
+function isLocalhostOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin)
+    return u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1'
+  } catch {
+    return false
+  }
+}
+
+function resolveOrigin(origin: string): string {
+  const allowed = parseAllowedOrigins()
+  if (!origin) return allowed[0] ?? '*'
+  if (isLocalhostOrigin(origin) || allowed.includes(origin)) return origin
+  return allowed[0] ?? DEFAULT_PROD_ORIGINS[0]
+}
+
+export function corsHeadersFor(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') ?? ''
+  return {
+    'Access-Control-Allow-Origin': resolveOrigin(origin),
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    Vary: 'Origin',
+  }
+}
+
+export const corsHeaders = corsHeadersFor(new Request('https://ikigai-clothes.vercel.app'))
+
+export function json(data: unknown, init: ResponseInit = {}, req?: Request) {
   const { status = 200, headers = {} } = init
+  const base = req ? corsHeadersFor(req) : corsHeaders
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders, ...headers },
+    headers: { 'Content-Type': 'application/json', ...base, ...headers },
   })
 }

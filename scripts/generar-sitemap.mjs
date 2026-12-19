@@ -17,6 +17,7 @@ const SITE_URL = (
   process.env.VITE_SITE_URL ?? 'https://ikigai-clothes.vercel.app'
 ).replace(/\/+$/, '')
 
+// Rutas públicas: mantener sincronizado con RUTAS_PUBLICAS en src/lib/seo.ts.
 const RUTAS_FIJAS = [
   { ruta: '/', prioridad: '1.0', freq: 'daily' },
   { ruta: '/catalogo', prioridad: '0.9', freq: 'daily' },
