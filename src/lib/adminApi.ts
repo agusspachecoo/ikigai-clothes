@@ -528,7 +528,9 @@ export async function setDropActivo(id: string, activo: boolean) {
 // ============================================
 
 export type OrdenConItems = Orden & {
-  orden_items: (OrdenItem & { producto: { nombre: string } | null })[]
+  orden_items: (OrdenItem & {
+    producto: { nombre: string; imagenes?: string[] | null } | null
+  })[]
 }
 
 export const ESTADOS_ORDEN = ['pendiente', 'pendiente_verificacion', 'pagado', 'enviado', 'entregado', 'cancelado'] as const
@@ -546,7 +548,7 @@ export const ESTADO_LABEL: Record<EstadoOrden, string> = {
 export async function getOrdenesAdmin() {
   const { data, error } = await supabase
     .from('ordenes')
-    .select('*, orden_items(*, producto:productos(nombre))')
+    .select('*, orden_items(*, producto:productos(nombre, imagenes))')
     .order('created_at', { ascending: false })
   return { data: (data ?? []) as OrdenConItems[], error: error?.message ?? null }
 }

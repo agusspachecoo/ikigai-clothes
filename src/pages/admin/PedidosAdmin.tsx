@@ -10,6 +10,7 @@ import {
 } from '../../lib/adminApi'
 import { useCierreModal } from '../../hooks/useCierreModal'
 import { IMAGEN_FALLBACK, obtenerUrlImagen } from '../../lib/imagenes'
+import { MiniaturaProducto } from '../../components/MiniaturaProducto'
 
 type DestinoCotizacion = {
   city?: string | null
@@ -450,6 +451,10 @@ function PedidoDetalle({
               <ul className="space-y-2">
                 {items.map((it, i) => (
                   <li key={i} className="flex items-center gap-3 bg-base-200 rounded-xl p-3">
+                    <MiniaturaProducto
+                      src={it.producto?.imagenes?.[0]}
+                      alt={`${it.producto?.nombre ?? 'Producto'}, talle ${it.talle}`}
+                    />
                     <div className="flex-1 text-sm">
                       <p className="font-medium">{it.producto?.nombre ?? 'Producto'}</p>
                       <p className="text-xs opacity-50">

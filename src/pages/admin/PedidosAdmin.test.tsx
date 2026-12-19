@@ -85,4 +85,35 @@ describe('PedidosAdmin', () => {
     fireEvent.error(img)
     await waitFor(() => expect(img.getAttribute('src')).toBe(IMAGEN_FALLBACK))
   })
+
+  it('muestra la miniatura del producto en el detalle del pedido', async () => {
+    vi.mocked(getOrdenesAdmin).mockResolvedValue({
+      data: [
+        {
+          ...ORDEN,
+          orden_items: [
+            {
+              id: 'item-1',
+              orden_id: ORDEN.id,
+              producto_id: 'prod-1',
+              talle: 'M',
+              cantidad: 1,
+              precio_unitario: 150000,
+              producto: {
+                nombre: 'Remera Negra',
+                imagenes: ['https://cdn.example.com/remera.jpg'],
+              },
+            },
+          ],
+        },
+      ],
+      error: null,
+    })
+
+    render(<PedidosAdmin />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }))
+
+    const img = await screen.findByAltText('Remera Negra, talle M')
+    expect(img).toHaveAttribute('src', 'https://cdn.example.com/remera.jpg')
+  })
 })

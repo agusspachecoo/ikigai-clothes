@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/auth'
 import { getMisPedidos, ESTADO_PEDIDO_LABEL, ESTADO_PEDIDO_CLASS } from '../lib/misPedidos'
 import type { OrdenConItems } from '../lib/misPedidos'
-import { ImagenSegura } from '../components/ImagenSegura'
+import { MiniaturaProducto } from '../components/MiniaturaProducto'
 import { DatosBancarios } from '../components/DatosBancarios'
 import { UploadComprobante } from '../components/UploadComprobante'
 import { usePerfil, type DatosPerfil } from '../hooks/usePerfil'
@@ -236,38 +236,25 @@ function PerfilAutenticado({
 
                   <div className="p-5">
                     <ul className="space-y-3">
-                      {pedido.orden_items.map((item, i) => {
-                        const imagenUrl = item.producto?.imagenes?.[0]
-                        const imagenValida =
-                          imagenUrl && imagenUrl.trim() !== '' ? imagenUrl : null
-
-                        return (
-                          <li key={`${item.orden_id}-${i}`} className="flex items-center gap-3">
-                            <div className="w-12 h-14 rounded-lg overflow-hidden bg-base-300 border border-line/40 flex items-center justify-center shrink-0">
-                              <ImagenSegura
-                                src={imagenValida}
-                                alt={`${item.producto?.nombre ?? 'Producto'}, talle ${item.talle || 'único'}`}
-                                loading="lazy"
-                                decoding="async"
-                                width={48}
-                                height={56}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">
-                                {item.producto?.nombre ?? 'Producto eliminado'}
-                              </p>
-                              <p className="text-xs opacity-60">
-                                Talle {item.talle} · Cant. {item.cantidad}
-                              </p>
-                            </div>
-                            <p className="text-sm font-semibold">
-                              ${(item.precio_unitario * item.cantidad).toLocaleString('es-AR')}
+                      {pedido.orden_items.map((item, i) => (
+                        <li key={`${item.orden_id}-${i}`} className="flex items-center gap-3">
+                          <MiniaturaProducto
+                            src={item.producto?.imagenes?.[0]}
+                            alt={`${item.producto?.nombre ?? 'Producto'}, talle ${item.talle || 'único'}`}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">
+                              {item.producto?.nombre ?? 'Producto eliminado'}
                             </p>
-                          </li>
-                        )
-                      })}
+                            <p className="text-xs opacity-60">
+                              Talle {item.talle} · Cant. {item.cantidad}
+                            </p>
+                          </div>
+                          <p className="text-sm font-semibold">
+                            ${(item.precio_unitario * item.cantidad).toLocaleString('es-AR')}
+                          </p>
+                        </li>
+                      ))}
                     </ul>
 
                     <div className="divider my-4" />
