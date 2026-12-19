@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../context/auth'
 import { useCierreModal } from '../hooks/useCierreModal'
+import {
+  esErrorRecuperacionVisible,
+  MENSAJE_RECUPERACION_NEUTRO,
+} from '../lib/recuperacionPassword'
 import { AuthAlert } from './AuthAlert'
 import { AuthField } from './AuthField'
 
@@ -24,7 +28,6 @@ export function AuthModal() {
   const [pendienteConfirmacion, setPendienteConfirmacion] = useState(false)
   const [emailConfirmacion, setEmailConfirmacion] = useState('')
   const [enviadoRecuperacion, setEnviadoRecuperacion] = useState(false)
-  const [emailRecuperacion, setEmailRecuperacion] = useState('')
   const [abiertaPrevia, setAbiertaPrevia] = useState(authModalAbierto)
   useCierreModal(authModalAbierto, cerrarAuthModal)
 
@@ -34,7 +37,6 @@ export function AuthModal() {
       setError(null)
       setPendienteConfirmacion(false)
       setEnviadoRecuperacion(false)
-      setEmailRecuperacion('')
       setPassword('')
       setPasswordConfirm('')
       setModo(authModalModo)
@@ -76,11 +78,10 @@ export function AuthModal() {
       setCargando(true)
       const res = await recuperarPassword(emailLimpio)
       setCargando(false)
-      if (res.error) {
+      if (res.error && esErrorRecuperacionVisible(res.error)) {
         setError(res.error)
         return
       }
-      setEmailRecuperacion(emailLimpio)
       setEnviadoRecuperacion(true)
       return
     }
@@ -245,12 +246,7 @@ export function AuthModal() {
                   </svg>
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-base-content/70">
-                  Te enviamos un enlace de recuperación a{' '}
-                  <span className="break-all font-semibold text-base-content">
-                    {emailRecuperacion}
-                  </span>
-                  . Revisá tu casilla (y también la carpeta de spam) y seguí las instrucciones para
-                  definir una nueva contraseña.
+                  {MENSAJE_RECUPERACION_NEUTRO}
                 </p>
               </div>
               <button
@@ -397,7 +393,7 @@ export function AuthModal() {
 
               <p className="mt-5 border-t border-line/50 pt-4 text-center text-[11px] leading-relaxed text-base-content/55">
                 {modo === 'recuperar'
-                  ? 'Si el email está registrado, vas a recibir un enlace para restablecer tu contraseña.'
+                  ? MENSAJE_RECUPERACION_NEUTRO
                   : 'Al registrarte podés consultar tus pedidos desde tu perfil. Podés seguir comprando sin cuenta.'}
               </p>
             </>

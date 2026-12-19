@@ -4,9 +4,11 @@ import { obtenerUrlImagen } from '../lib/imagenes'
 export function MiniaturaProducto({
   src,
   alt,
+  onAmpliar,
 }: {
   src?: string | null
   alt: string
+  onAmpliar?: () => void
 }) {
   const url = obtenerUrlImagen(src ?? null)
   const [urlFallida, setUrlFallida] = useState<string | null>(null)
@@ -37,7 +39,7 @@ export function MiniaturaProducto({
     )
   }
 
-  return (
+  const imagen = (
     <img
       src={url}
       alt={alt}
@@ -48,5 +50,19 @@ export function MiniaturaProducto({
       onError={() => setUrlFallida(url)}
       className="w-12 h-12 rounded-md border border-base-300 object-cover shrink-0 bg-base-200"
     />
+  )
+
+  if (!onAmpliar) return imagen
+
+  return (
+    <button
+      type="button"
+      onClick={onAmpliar}
+      aria-label={`Ampliar imagen de ${alt}`}
+      title="Ampliar imagen"
+      className="shrink-0 cursor-zoom-in rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+    >
+      {imagen}
+    </button>
   )
 }

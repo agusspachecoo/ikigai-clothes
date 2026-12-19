@@ -4,6 +4,7 @@ import { useAuth } from '../context/auth'
 import { getMisPedidos, ESTADO_PEDIDO_LABEL, ESTADO_PEDIDO_CLASS } from '../lib/misPedidos'
 import type { OrdenConItems } from '../lib/misPedidos'
 import { MiniaturaProducto } from '../components/MiniaturaProducto'
+import { LightboxProducto, type ProductoLightbox } from '../components/LightboxProducto'
 import { DatosBancarios } from '../components/DatosBancarios'
 import { UploadComprobante } from '../components/UploadComprobante'
 import { usePerfil, type DatosPerfil } from '../hooks/usePerfil'
@@ -84,6 +85,7 @@ function PerfilAutenticado({
   const [pedidos, setPedidos] = useState<OrdenConItems[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [productoAmpliado, setProductoAmpliado] = useState<ProductoLightbox | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const tab: 'pedidos' | 'favoritos' | 'cuenta' =
@@ -241,6 +243,13 @@ function PerfilAutenticado({
                           <MiniaturaProducto
                             src={item.producto?.imagenes?.[0]}
                             alt={`${item.producto?.nombre ?? 'Producto'}, talle ${item.talle || 'único'}`}
+                            onAmpliar={() =>
+                              setProductoAmpliado({
+                                nombre: item.producto?.nombre ?? 'Producto',
+                                talle: item.talle,
+                                imagen: item.producto?.imagenes?.[0],
+                              })
+                            }
                           />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium truncate">
@@ -368,6 +377,11 @@ function PerfilAutenticado({
           )}
         </section>
       )}
+
+      <LightboxProducto
+        producto={productoAmpliado}
+        onCerrar={() => setProductoAmpliado(null)}
+      />
     </div>
   )
 }

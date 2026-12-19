@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PedidosAdmin } from './PedidosAdmin'
 import { comprobanteFirmado, getOrdenesAdmin } from '../../lib/adminApi'
@@ -87,33 +87,60 @@ describe('PedidosAdmin', () => {
   })
 
   it('muestra la miniatura del producto en el detalle del pedido', async () => {
-    vi.mocked(getOrdenesAdmin).mockResolvedValue({
-      data: [
-        {
-          ...ORDEN,
-          orden_items: [
-            {
-              id: 'item-1',
-              orden_id: ORDEN.id,
-              producto_id: 'prod-1',
-              talle: 'M',
-              cantidad: 1,
-              precio_unitario: 150000,
-              producto: {
-                nombre: 'Remera Negra',
-                imagenes: ['https://cdn.example.com/remera.jpg'],
-              },
-            },
-          ],
-        },
-      ],
-      error: null,
-    })
-
+    mockOrdenConItem()
     render(<PedidosAdmin />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }))
 
     const img = await screen.findByAltText('Remera Negra, talle M')
     expect(img).toHaveAttribute('src', 'https://cdn.example.com/remera.jpg')
   })
+
+  it('amplía la imagen del ítem y cierra solo el lightbox con Escape', async () => {
+    mockOrdenConItem()
+    render(<PedidosAdmin />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ampliar imagen de Remera Negra, talle M' }),
+    )
+
+    const lightbox = screen.getByRole('dialog', { name: 'Imagen ampliada de Remera Negra' })
+    expect(lightbox).toHaveStyle({ zIndex: '1000' })
+    expect(within(lightbox).getByText('Remera Negra')).toBeInTheDocument()
+    expect(within(lightbox).getByText('Talle M')).toBeInTheDocument()
+    expect(
+      within(lightbox).getByRole('img', { name: 'Imagen ampliada de Remera Negra, talle M' }),
+    ).toHaveAttribute('src', 'https://cdn.example.com/remera.jpg')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Imagen ampliada de Remera Negra' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Pedido 11111111/ })).toBeInTheDocument()
+  })
 })
+
+function mockOrdenConItem() {
+  vi.mocked(getOrdenesAdmin).mockResolvedValue({
+    data: [
+      {
+        ...ORDEN,
+        orden_items: [
+          {
+            id: 'item-1',
+            orden_id: ORDEN.id,
+            producto_id: 'prod-1',
+            talle: 'M',
+            cantidad: 1,
+            precio_unitario: 150000,
+            producto: {
+              nombre: 'Remera Negra',
+              imagenes: ['https://cdn.example.com/remera.jpg'],
+            },
+          },
+        ],
+      },
+    ],
+    error: null,
+  })
+}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { leerRecuperacionDeUrl, urlRestablecerPassword } from '../lib/authUrls'
+import { MENSAJE_ERROR_RED, mensajeErrorRecuperacion } from '../lib/recuperacionPassword'
 import { AuthContext } from './auth'
 import type { ModoAuth, ResultadoAuth } from './auth'
 
@@ -111,11 +112,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const recuperarPassword = useCallback(async (email: string): Promise<ResultadoAuth> => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: urlRestablecerPassword(),
-    })
-    if (error) return { error: traducirError(error.message) }
-    return { error: null }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: urlRestablecerPassword(),
+      })
+      if (!error) return { error: null }
+      return { error: mensajeErrorRecuperacion(error) }
+    } catch {
+      return { error: MENSAJE_ERROR_RED }
+    }
   }, [])
 
   const cambiarPassword = useCallback(async (password: string): Promise<ResultadoAuth> => {

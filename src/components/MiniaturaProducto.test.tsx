@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MiniaturaProducto } from './MiniaturaProducto'
 
 describe('MiniaturaProducto', () => {
@@ -32,5 +32,19 @@ describe('MiniaturaProducto', () => {
 
     const placeholder = screen.getByRole('img', { name: 'Pantalón, talle 42' })
     expect(placeholder.tagName).toBe('DIV')
+  })
+
+  it('permite ampliar la imagen con un botón accesible', () => {
+    const onAmpliar = vi.fn()
+    render(
+      <MiniaturaProducto
+        src="https://cdn.example.com/remera.jpg"
+        alt="Remera Negra, talle M"
+        onAmpliar={onAmpliar}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar imagen de Remera Negra, talle M' }))
+    expect(onAmpliar).toHaveBeenCalledTimes(1)
   })
 })

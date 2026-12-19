@@ -11,6 +11,7 @@ import {
 import { useCierreModal } from '../../hooks/useCierreModal'
 import { IMAGEN_FALLBACK, obtenerUrlImagen } from '../../lib/imagenes'
 import { MiniaturaProducto } from '../../components/MiniaturaProducto'
+import { LightboxProducto, type ProductoLightbox } from '../../components/LightboxProducto'
 
 type DestinoCotizacion = {
   city?: string | null
@@ -232,6 +233,7 @@ function PedidoDetalle({
   const [guardando, setGuardando] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [mostrarComprobante, setMostrarComprobante] = useState(false)
+  const [productoAmpliado, setProductoAmpliado] = useState<ProductoLightbox | null>(null)
   useCierreModal(true, onCerrar)
   useCierreModal(mostrarComprobante, () => setMostrarComprobante(false))
 
@@ -319,7 +321,7 @@ function PedidoDetalle({
 
   return (
     <>
-      <dialog className="modal modal-open" onClose={onCerrar}>
+      <dialog open className="modal modal-open" onClose={onCerrar}>
         <form method="dialog" className="modal-backdrop">
           <button onClick={onCerrar}>cerrar</button>
         </form>
@@ -454,6 +456,13 @@ function PedidoDetalle({
                     <MiniaturaProducto
                       src={it.producto?.imagenes?.[0]}
                       alt={`${it.producto?.nombre ?? 'Producto'}, talle ${it.talle}`}
+                      onAmpliar={() =>
+                        setProductoAmpliado({
+                          nombre: it.producto?.nombre ?? 'Producto',
+                          talle: it.talle,
+                          imagen: it.producto?.imagenes?.[0],
+                        })
+                      }
                     />
                     <div className="flex-1 text-sm">
                       <p className="font-medium">{it.producto?.nombre ?? 'Producto'}</p>
@@ -496,9 +505,14 @@ function PedidoDetalle({
         </div>
       </dialog>
 
+      <LightboxProducto
+        producto={productoAmpliado}
+        onCerrar={() => setProductoAmpliado(null)}
+      />
+
       {/* Modal de comprobante */}
       {mostrarComprobante && orden.comprobante_url && (
-        <dialog className="modal modal-open" onClose={() => setMostrarComprobante(false)}>
+        <dialog open className="modal modal-open" onClose={() => setMostrarComprobante(false)}>
           <form method="dialog" className="modal-backdrop">
             <button onClick={() => setMostrarComprobante(false)}>cerrar</button>
           </form>
