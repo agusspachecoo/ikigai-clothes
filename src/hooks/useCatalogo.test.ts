@@ -80,4 +80,19 @@ describe('useCatalogo', () => {
     expect(result.current.productos[0].id).toBe('p-1')
     expect(result.current.productos[23].id).toBe('p-24')
   })
+
+  it('deja los productos sin stock al final aunque su precio los ubique primero', () => {
+    const { result } = renderHook(() =>
+      useCatalogo({ descuentos: true, orden: 'precio-desc' }),
+    )
+
+    act(() => {
+      result.current.cargarMas()
+    })
+
+    const ids = result.current.productos.map((p) => p.id)
+    expect(ids.slice(0, 30).every((id) => Number(id.slice(2)) <= 30)).toBe(true)
+    expect(ids.slice(30, 32)).toEqual(['p-102', 'p-101'])
+    expect(ids.slice(32)).toEqual(['p-201', 'p-202'])
+  })
 })

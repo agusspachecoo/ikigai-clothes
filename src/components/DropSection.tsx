@@ -5,6 +5,7 @@ import { FlechasCarrusel } from './FlechasCarrusel'
 import { ImagenSegura } from './ImagenSegura'
 import { useCountdown } from '../hooks/useCountdown'
 import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
+import { conStockPrimero } from '../lib/talles'
 import type { DropVista } from '../hooks/useDropsDestacados'
 
 // Ancho de cada tarjeta: ~2 en mobile, ~3 en tablet y 5 visibles en desktop.
@@ -81,7 +82,8 @@ interface Props {
  * al padre para recargar los datos completos (la RLS ya los habilita).
  */
 export function DropSection({ vista, onRevelar }: Props) {
-  const { drop, lanzado, productos, previews } = vista
+  const { drop, lanzado, previews } = vista
+  const productos = conStockPrimero(vista.productos)
   const cuenta = useCountdown(drop.fecha_lanzamiento)
   const revelado = lanzado || cuenta.terminado
   const avisadoRef = useRef(false)

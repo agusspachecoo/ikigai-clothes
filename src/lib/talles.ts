@@ -58,7 +58,36 @@ export function stockDeTalle(variaciones: VariacionStock[], talle: string): numb
 }
 
 /** Indica si el producto tiene al menos una variación con stock disponible. */
-export function tieneStock(variaciones: VariacionStock[] | null | undefined): boolean {
+export function tieneStock(
+  variaciones: ReadonlyArray<Pick<VariacionStock, 'stock_disponible'>> | null | undefined,
+): boolean {
   if (!variaciones || variaciones.length === 0) return false
   return variaciones.some((v) => (v.stock_disponible ?? 0) > 0)
+}
+
+interface ProductoOrdenableStock {
+  variaciones_stock?: ReadonlyArray<Pick<VariacionStock, 'stock_disponible'>> | null
+}
+
+/**
+ * Deja primero los productos con stock disponible y al final los agotados.
+ * El orden es estable: dentro de cada grupo se conserva el orden original o,
+ * si se pasa `comparar`, el que defina ese criterio como desempate.
+ */
+export function conStockPrimero<T extends ProductoOrdenableStock>(
+  productos: readonly T[],
+  comparar?: (a: T, b: T) => number,
+): T[] {
+  return productos
+    .map((producto, indice) => ({
+      producto,
+      indice,
+      conStock: tieneStock(producto.variaciones_stock),
+    }))
+    .sort((a, b) => {
+      if (a.conStock !== b.conStock) return a.conStock ? -1 : 1
+      const orden = comparar ? comparar(a.producto, b.producto) : 0
+      return orden !== 0 ? orden : a.indice - b.indice
+    })
+    .map(({ producto }) => producto)
 }

@@ -1,4 +1,5 @@
 import { ProductCard } from './ProductCard'
+import { conStockPrimero } from '../lib/talles'
 import type { ProductoConStock } from '../types/database'
 
 interface Props {
@@ -23,9 +24,11 @@ export function ProductGrid({ productos, loading = false }: Props) {
     )
   }
 
+  const ordenados = conStockPrimero(productos)
+
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-      {productos.map((p) => (
+      {ordenados.map((p) => (
         <ProductCard key={p.id} producto={p} />
       ))}
     </div>

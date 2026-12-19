@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { DROP_EMBED, esDropFuturo, esProductoPublicable, filtrarProductosPublicables } from '../lib/drops'
+import { conStockPrimero } from '../lib/talles'
 import type { DropResumen, ProductoConStock } from '../types/database'
 
 export interface VarianteColorProducto {
@@ -105,7 +106,7 @@ export function useProductos(options: UseProductosOptions = {}): UseProductosRes
           // drops futuros/desactivados. Los futuros vuelven enmascarados por RPC.
           const reales = filtrarProductosPublicables((data ?? []) as ProductoConStock[])
           const descartados = (data?.length ?? 0) - reales.length
-          setProductos([...reales, ...pendientes])
+          setProductos([...conStockPrimero(reales), ...pendientes])
           setTotal(Math.max(0, (count ?? 0) - descartados + pendientes.length))
         }
         setLoading(false)

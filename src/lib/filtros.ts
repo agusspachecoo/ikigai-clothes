@@ -1,6 +1,8 @@
 import { ordenarTalles } from './talles'
 import type { ProductoConStock } from '../types/database'
 
+export { conStockPrimero } from './talles'
+
 export const ORDENES_CATALOGO = [
   { valor: 'nuevos', label: 'Novedades' },
   { valor: 'precio-asc', label: 'Precio: menor a mayor' },

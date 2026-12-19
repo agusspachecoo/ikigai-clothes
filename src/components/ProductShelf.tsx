@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ProductCard } from './ProductCard'
 import { FlechasCarrusel } from './FlechasCarrusel'
 import { useCarruselFlechas } from '../hooks/useCarruselFlechas'
+import { conStockPrimero } from '../lib/talles'
 import type { ProductoConStock } from '../types/database'
 
 interface Props {
@@ -30,9 +31,10 @@ export function ProductShelf({
   variante = 'carrusel',
 }: Props) {
   const pistaRef = useRef<HTMLDivElement>(null)
+  const ordenados = conStockPrimero(productos)
   const { puedeAnterior, puedeSiguiente, actualizar } = useCarruselFlechas(
     pistaRef,
-    `${productos.length}-${loading}-${variante}`,
+    `${ordenados.length}-${loading}-${variante}`,
   )
 
   function desplazar(direccion: 1 | -1) {
@@ -77,7 +79,7 @@ export function ProductShelf({
             <div key={i} className={`${ITEM_CLS} skeleton aspect-[3/4] rounded-lg`} />
           ))}
         </div>
-      ) : productos.length === 0 ? (
+      ) : ordenados.length === 0 ? (
         <p className="opacity-60 text-center py-10">
           No hay productos disponibles por el momento.
         </p>
@@ -96,7 +98,7 @@ export function ProductShelf({
             ref={pistaRef}
             className="no-scrollbar flex gap-3 md:gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 px-3 sm:px-5 touch-pan-x overscroll-x-contain"
           >
-            {productos.map((p) => (
+            {ordenados.map((p) => (
               <div key={p.id} data-carousel-item className={ITEM_CLS}>
                 <ProductCard producto={p} onImageLoad={actualizar} />
               </div>
@@ -105,7 +107,7 @@ export function ProductShelf({
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 px-3 sm:px-5">
-          {productos.map((p) => (
+          {ordenados.map((p) => (
             <ProductCard key={p.id} producto={p} />
           ))}
         </div>

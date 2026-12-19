@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { conStockPrimero } from '../lib/talles'
 import type { Drop, DropPreviewProducto, ProductoConStock } from '../types/database'
 
 export interface DropVista {
@@ -25,7 +26,7 @@ async function cargarProductos(dropId: string): Promise<ProductoConStock[]> {
     .eq('drop_id', dropId)
     .eq('activo', true)
     .order('created_at', { ascending: true })
-  return (data ?? []) as ProductoConStock[]
+  return conStockPrimero((data ?? []) as ProductoConStock[])
 }
 
 async function cargarPreview(dropId: string): Promise<DropPreviewProducto[]> {

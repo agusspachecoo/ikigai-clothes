@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { conStockPrimero } from './talles'
 import type { ProductoConStock } from '../types/database'
 
 /**
@@ -66,5 +67,5 @@ export async function listarProductosFavoritos(
     .map((r) => (r as unknown as { producto: ProductoConStock | null }).producto)
     .filter((p): p is ProductoConStock => p !== null)
 
-  return { productos, error: null }
+  return { productos: conStockPrimero(productos), error: null }
 }

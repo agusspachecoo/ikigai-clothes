@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { DROP_EMBED, filtrarProductosPublicables } from '../lib/drops'
+import { conStockPrimero } from '../lib/talles'
 import type { ProductoConStock } from '../types/database'
 
 interface ResultadoTop {
@@ -94,7 +95,7 @@ export function useMasVendidos(limit = 8): ResultadoTop {
       const ids = await cargarProductosPorIds(ordenados)
       if (cancelled) return
 
-      setProductos(await completarConRecientes(ids, limit))
+      setProductos(conStockPrimero(await completarConRecientes(ids, limit)))
       setLoading(false)
     }
 
@@ -124,7 +125,9 @@ export function useDescuentos(limit = 8): ResultadoTop {
         .limit(limit)
 
       if (!cancelled) {
-        setProductos(filtrarProductosPublicables((data ?? []) as ProductoConStock[]))
+        setProductos(
+          conStockPrimero(filtrarProductosPublicables((data ?? []) as ProductoConStock[])),
+        )
         setLoading(false)
       }
     }

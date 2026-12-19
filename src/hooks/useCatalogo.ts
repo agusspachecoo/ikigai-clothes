@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useProductos } from './useProductos'
 import { precioConDescuento } from '../lib/precios'
-import { stockDeTalle, tieneStock } from '../lib/talles'
+import { conStockPrimero, stockDeTalle, tieneStock } from '../lib/talles'
 import { productoCoincideColor } from '../lib/colores'
 import { crearSemilla, mezclarConSemilla } from '../lib/aleatorio'
 import type { OrdenCatalogo } from '../lib/filtros'
@@ -27,23 +27,25 @@ function precioFinal(p: ProductoConStock) {
   return precioConDescuento(p.precio, p.discount_percent)
 }
 
-function ordenar(lista: ProductoConStock[], orden: OrdenCatalogo) {
-  const copia = [...lista]
+function comparadorOrden(orden: OrdenCatalogo) {
   switch (orden) {
     case 'precio-asc':
-      return copia.sort((a, b) => precioFinal(a) - precioFinal(b))
+      return (a: ProductoConStock, b: ProductoConStock) => precioFinal(a) - precioFinal(b)
     case 'precio-desc':
-      return copia.sort((a, b) => precioFinal(b) - precioFinal(a))
+      return (a: ProductoConStock, b: ProductoConStock) => precioFinal(b) - precioFinal(a)
     case 'descuento':
-      return copia.sort(
-        (a, b) => (b.discount_percent || 0) - (a.discount_percent || 0) || precioFinal(a) - precioFinal(b),
-      )
+      return (a: ProductoConStock, b: ProductoConStock) =>
+        (b.discount_percent || 0) - (a.discount_percent || 0) || precioFinal(a) - precioFinal(b)
     case 'nombre':
-      return copia.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      return (a: ProductoConStock, b: ProductoConStock) => a.nombre.localeCompare(b.nombre, 'es')
     case 'nuevos':
     default:
-      return copia.sort((a, b) => b.created_at.localeCompare(a.created_at))
+      return (a: ProductoConStock, b: ProductoConStock) => b.created_at.localeCompare(a.created_at)
   }
+}
+
+function ordenar(lista: ProductoConStock[], orden: OrdenCatalogo) {
+  return conStockPrimero(lista, comparadorOrden(orden))
 }
 
 /**
@@ -127,14 +129,9 @@ export function useCatalogo(filtros: FiltrosCatalogo) {
       lista = lista.filter((p) => precioFinal(p) <= filtros.precioMax!)
     }
 
-    const conStock = lista.filter((p) => tieneStock(p.variaciones_stock))
-    const sinStock = lista.filter((p) => !tieneStock(p.variaciones_stock))
     const ordenados = esCatalogoCompleto
-      ? [
-          ...mezclarConSemilla(conStock, semilla),
-          ...mezclarConSemilla(sinStock, semilla),
-        ]
-      : [...ordenar(conStock, orden), ...ordenar(sinStock, orden)]
+      ? conStockPrimero(mezclarConSemilla(lista, semilla))
+      : ordenar(lista, orden)
     const bloqueadosOrdenados = esCatalogoCompleto
       ? mezclarConSemilla(bloqueados, semilla)
       : bloqueados

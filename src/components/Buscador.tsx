@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { DROP_EMBED, filtrarProductosPublicables } from '../lib/drops'
+import { conStockPrimero } from '../lib/talles'
 import type { ProductoConStock } from '../types/database'
 import { obtenerUrlImagen } from '../lib/imagenes'
 import { formatearPrecio, precioConDescuento } from '../lib/precios'
@@ -71,7 +72,7 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
         (p) => ({ ...p, variaciones_stock: [], bloqueado: true }),
       )
 
-      setSugerencias([...normales, ...ocultos].slice(0, 6))
+      setSugerencias([...conStockPrimero(normales), ...ocultos].slice(0, 6))
       setLoading(false)
       setAbierto(true)
     }, 250)
