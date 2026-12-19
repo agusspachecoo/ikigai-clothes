@@ -141,6 +141,45 @@ export function Checkout() {
   const [cargandoEnvio, setCargandoEnvio] = useState(false)
   const [opcionesDeCp, setOpcionesDeCp] = useState<string | null>(null)
   const secuenciaCotizacionRef = useRef(0)
+  const montadoRef = useRef(true)
+  const submitSeqRef = useRef(0)
+  const submitAbortRef = useRef<AbortController | null>(null)
+
+  const resetCarga = useCallback(() => {
+    submitSeqRef.current += 1
+    submitAbortRef.current?.abort()
+    submitAbortRef.current = null
+    secuenciaCotizacionRef.current += 1
+    setEnviando(false)
+    setCargandoEnvio(false)
+  }, [])
+
+  useEffect(() => {
+    montadoRef.current = true
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) resetCarga()
+    }
+    const onPopState = () => resetCarga()
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') resetCarga()
+    }
+
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('popstate', onPopState)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      montadoRef.current = false
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('popstate', onPopState)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      submitSeqRef.current += 1
+      secuenciaCotizacionRef.current += 1
+      submitAbortRef.current?.abort()
+      submitAbortRef.current = null
+    }
+  }, [resetCarga])
 
   const retiro = opcionEnvio?.id_servicio === OPCION_SHOWROOM.id_servicio
 
@@ -216,7 +255,9 @@ export function Checkout() {
         if (cancelled || secuencia !== secuenciaCotizacionRef.current) return
         aplicarCotizacion(res, cp)
       } finally {
-        if (secuencia === secuenciaCotizacionRef.current) setCargandoEnvio(false)
+        if (!cancelled && secuencia === secuenciaCotizacionRef.current) {
+          setCargandoEnvio(false)
+        }
       }
     }, 400)
 
@@ -368,6 +409,7 @@ export function Checkout() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (enviando) return
     setErrorMsg(null)
 
     setTocados({
@@ -397,6 +439,14 @@ export function Checkout() {
 
     setAvisoMsg(null)
     setEnviando(true)
+
+    const intento = ++submitSeqRef.current
+    submitAbortRef.current?.abort()
+    const controller = new AbortController()
+    submitAbortRef.current = controller
+    const signal = controller.signal
+    const vigente = () =>
+      montadoRef.current && intento === submitSeqRef.current && !signal.aborted
 
     const nombreCompleto = form.nombre.trim()
     const direccionEntrega = retiro ? 'Retiro en showroom' : form.direccion.trim()
@@ -468,23 +518,21 @@ export function Checkout() {
 
     const pendienteActual = leerPedidoPendienteActual()
     if (pendienteActual && pendienteActual.clave !== clave) {
-      const cancelacion = await cancelarOrdenPendiente(
-        pendienteActual.ordenId,
-        pendienteActual.ordenToken,
-      )
-      if (!cancelacion.ok) {
-        setEnviando(false)
-        setErrorMsg(
-          cancelacion.error ??
-            'No pudimos liberar el pedido anterior. Esperá unos segundos y volvé a intentar.',
-        )
-        return
-      }
+      // Al cambiar de método de pago o de carrito, intentamos cancelar el
+      // pedido anterior para liberar stock, pero no bloqueamos el reintento si
+      // esa cancelación falla (por red, orden ya vencida, etc.).
+      await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken, { signal })
+      if (!vigente()) return
       limpiarPedidoPendiente()
     }
 
     if (metodoPago === 'mercadopago' && pendienteActual?.clave === clave) {
-      const pref = await crearPreferenciaMP(pendienteActual.ordenId, pendienteActual.ordenToken)
+      const pref = await crearPreferenciaMP(
+        pendienteActual.ordenId,
+        pendienteActual.ordenToken,
+        { signal },
+      )
+      if (!vigente()) return
 
       if (!pref.error && pref.init_point) {
         guardarResumen(pendienteActual.resumen)
@@ -504,7 +552,8 @@ export function Checkout() {
           error,
         )
       ) {
-        await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken)
+        await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken, { signal })
+        if (!vigente()) return
         limpiarPedidoPendiente()
       } else {
         setEnviando(false)
@@ -514,6 +563,7 @@ export function Checkout() {
     }
 
     const sync = await sincronizarConCatalogo()
+    if (!vigente()) return
     if (sync.error) {
       setEnviando(false)
       setErrorMsg(sync.error)
@@ -525,7 +575,8 @@ export function Checkout() {
       return
     }
 
-    const res = await crearOrden(datosOrden)
+    const res = await crearOrden(datosOrden, { signal })
+    if (!vigente()) return
 
     if (res.error) {
       setEnviando(false)
@@ -546,6 +597,7 @@ export function Checkout() {
 
       if (res.code === 'STOCK_INSUFICIENTE') {
         const actualizado = await sincronizarConCatalogo({ quitarSinStock: true })
+        if (!vigente()) return
         if (actualizado.cambios.length > 0) {
           setAvisoMsg(
             `${actualizado.cambios.join(' ')} Revisá tu carrito y volvé a intentar.`,
@@ -595,7 +647,8 @@ export function Checkout() {
       resumen: pedido,
     })
 
-    const pref = await crearPreferenciaMP(res.ordenId, res.guestToken)
+    const pref = await crearPreferenciaMP(res.ordenId, res.guestToken, { signal })
+    if (!vigente()) return
 
     setEnviando(false)
 

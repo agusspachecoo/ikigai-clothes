@@ -70,9 +70,10 @@ export interface ErrorCrearOrden {
  * Ojo: el cliente NO envía `monto_total` ni descuentos. Se ignoran a propósito;
  * los importes reales son los que devuelve `resumen`.
  */
-export async function crearOrden(datos: DatosOrden): Promise<
-  ({ ordenId: string } & Partial<ResumenOrden>) & ErrorCrearOrden
-> {
+export async function crearOrden(
+  datos: DatosOrden,
+  opciones?: { signal?: AbortSignal },
+): Promise<({ ordenId: string } & Partial<ResumenOrden>) & ErrorCrearOrden> {
   const { data: sesion } = await supabase.auth.getSession()
   const token = sesion.session?.access_token
 
@@ -96,6 +97,7 @@ export async function crearOrden(datos: DatosOrden): Promise<
       })),
     },
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    ...(opciones?.signal ? { signal: opciones.signal } : {}),
   })
 
   if (error) {

@@ -14,6 +14,7 @@ export const MERCADOPAGO_PUBLIC_KEY = String(
 export async function crearPreferenciaMP(
   ordenId: string,
   ordenToken?: string | null,
+  opciones?: { signal?: AbortSignal },
 ): Promise<{ init_point: string | null; error: string | null }> {
   if (!ordenId) return { init_point: null, error: 'Falta el ID del pedido.' }
 
@@ -23,6 +24,7 @@ export async function crearPreferenciaMP(
         ordenId,
         ordenToken: ordenToken || undefined,
       },
+      ...(opciones?.signal ? { signal: opciones.signal } : {}),
     })
 
     if (error) {
@@ -54,6 +56,7 @@ export async function crearPreferenciaMP(
 export async function cancelarOrdenPendiente(
   ordenId: string,
   ordenToken?: string | null,
+  opciones?: { signal?: AbortSignal },
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!ordenId) return { ok: true, error: null }
 
@@ -63,6 +66,7 @@ export async function cancelarOrdenPendiente(
         ordenId,
         ordenToken: ordenToken || undefined,
       },
+      ...(opciones?.signal ? { signal: opciones.signal } : {}),
     })
 
     if (error) {
