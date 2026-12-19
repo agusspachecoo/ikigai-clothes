@@ -300,6 +300,17 @@ export function ProductoFormModal({
       return
     }
 
+    const tallesVistos = new Set<string>()
+    for (const t of form.talles) {
+      const talle = t.talle.trim()
+      if (!talle) continue
+      if (tallesVistos.has(talle)) {
+        setErrorMsg(`El talle ${talle} está repetido.`)
+        return
+      }
+      tallesVistos.add(talle)
+    }
+
     const colorNombreFinal = form.color_nombre.trim() || form.colores[0] || ''
 
     setGuardando(true)

@@ -265,23 +265,42 @@ export async function guardarProducto(input: ProductoInput) {
     productoId = data.id as string
   }
 
-  const { error: errVar } = await supabase
-    .from('variaciones_stock')
-    .delete()
-    .eq('producto_id', productoId)
-  if (errVar) return { id: productoId, error: errVar.message }
-
   const variaciones = input.talles
     .filter((t) => t.talle.trim() !== '')
     .map((t) => ({
-      producto_id: productoId,
       talle: t.talle.trim(),
       stock_disponible: Number(t.stock_disponible) || 0,
     }))
 
-  if (variaciones.length > 0) {
-    const { error: errIns } = await supabase.from('variaciones_stock').insert(variaciones)
-    if (errIns) return { id: productoId, error: errIns.message }
+  const { error: errVar } = await supabase.rpc('guardar_variantes_stock', {
+    p_producto_id: productoId,
+    p_variaciones: variaciones,
+  })
+
+  const faltaRpc =
+    !!errVar &&
+    (errVar.code === 'PGRST202' ||
+      errVar.code === '42883' ||
+      /could not find the function|function .* does not exist/i.test(errVar.message))
+
+  if (errVar && !faltaRpc) {
+    return { id: productoId, error: errVar.message }
+  }
+
+  if (errVar && faltaRpc) {
+    // Compatibilidad mientras la migración 041 no esté aplicada en el entorno.
+    const { error: errDel } = await supabase
+      .from('variaciones_stock')
+      .delete()
+      .eq('producto_id', productoId)
+    if (errDel) return { id: productoId, error: errDel.message }
+
+    if (variaciones.length > 0) {
+      const { error: errIns } = await supabase
+        .from('variaciones_stock')
+        .insert(variaciones.map((v) => ({ ...v, producto_id: productoId })))
+      if (errIns) return { id: productoId, error: errIns.message }
+    }
   }
 
   return { id: productoId, error: null }

@@ -19,7 +19,7 @@
 // la única vía para crear una orden.
 // ============================================================
 
-import { corsHeaders, json } from '../_shared/cors.ts'
+import { corsHeadersFor, json } from '../_shared/cors.ts'
 import { validarCupon, type Cupon } from '../_shared/cupones.ts'
 import { precioUnitarioReal, round2, type ProductoPrecio } from '../_shared/precios.ts'
 import {
@@ -109,10 +109,28 @@ function detalleEnvio(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { status: 200, headers: corsHeadersFor(req) })
+  }
+
+  const responder = (data: unknown, init?: ResponseInit) => json(data, init, req)
+
+  if (req.method !== 'POST') {
+    return responder({ error: 'Método no permitido. Usá POST.' }, { status: 405 })
+  }
 
   try {
-    const body = await req.json()
+    let body: Record<string, any>
+    try {
+      body = await req.json()
+    } catch {
+      return responder({ error: 'El cuerpo de la solicitud no es un JSON válido.' }, { status: 400 })
+    }
+
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return responder({ error: 'El cuerpo de la solicitud debe ser un objeto JSON.' }, { status: 400 })
+    }
+
     const {
       items,
       cliente_nombre,
@@ -133,15 +151,15 @@ Deno.serve(async (req) => {
     // PASO 0: validación de entrada y de método de pago.
     // ---------------------------------------------------------------
     if (metodo_pago !== 'mercadopago' && metodo_pago !== 'transferencia') {
-      return json({ error: 'Método de pago inválido.' }, { status: 400 })
+      return responder({ error: 'Método de pago inválido.' }, { status: 400 })
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-      return json({ error: 'El carrito está vacío.' }, { status: 400 })
+      return responder({ error: 'El carrito está vacío.' }, { status: 400 })
     }
 
     if (items.length > 50) {
-      return json({ error: 'Demasiados ítems en el carrito.' }, { status: 400 })
+      return responder({ error: 'Demasiados ítems en el carrito.' }, { status: 400 })
     }
 
     const nombre = texto(cliente_nombre, LARGO_MAX.nombre)
@@ -152,11 +170,11 @@ Deno.serve(async (req) => {
     const cp = texto(codigo_postal, LARGO_MAX.cp)
 
     if (!nombre || !email || !telefono || !dni || !dir) {
-      return json({ error: 'Completá nombre, email, teléfono, DNI y dirección.' }, { status: 400 })
+      return responder({ error: 'Completá nombre, email, teléfono, DNI y dirección.' }, { status: 400 })
     }
 
     if (!emailValido(email)) {
-      return json({ error: 'El email no tiene un formato válido.' }, { status: 400 })
+      return responder({ error: 'El email no tiene un formato válido.' }, { status: 400 })
     }
 
     // Mismo criterio que el frontend (src/lib/validacion.ts): si se aprieta acá,
@@ -165,7 +183,7 @@ Deno.serve(async (req) => {
     // de contar, o un celular con prefijo internacional se rechaza.
     const digitosTel = soloDigitos(telefono).replace(/^54/, '')
     if (digitosTel.length < 10 || digitosTel.length > 11) {
-      return json(
+      return responder(
         { error: 'El teléfono debe tener 10 u 11 dígitos, por ejemplo 1155551234.' },
         { status: 400 },
       )
@@ -176,7 +194,7 @@ Deno.serve(async (req) => {
     const esDni = dni.length >= 7 && dni.length <= 8
     const esCuit = dni.length === 11
     if (!esDni && !esCuit) {
-      return json(
+      return responder(
         {
           error:
             'Ingresá el DNI (7 u 8 dígitos) o el CUIT (11 dígitos), sin puntos ni letras.',
@@ -189,10 +207,10 @@ Deno.serve(async (req) => {
 
     if (!esRetiro) {
       if (!cp) {
-        return json({ error: 'Falta el código postal.' }, { status: 400 })
+        return responder({ error: 'Falta el código postal.' }, { status: 400 })
       }
       if (soloDigitos(cp).length < 4) {
-        return json(
+        return responder(
           { error: 'El código postal debe tener 4 dígitos (ej. 3360) o ser un CPA completo.' },
           { status: 400 },
         )
@@ -206,7 +224,7 @@ Deno.serve(async (req) => {
       const sinNumero = /\bs\s*\/?\s*n\b/i.test(dir)
       const palabrasDir = dir.trim().split(/\s+/).filter(Boolean).length
       if (!tieneLetra || palabrasDir < 2 || (!tieneNumero && !sinNumero)) {
-        return json(
+        return responder(
           { error: 'Indicá la calle y el número (ej. Av. San Martín 1234) para poder enviar el pedido.' },
           { status: 400 },
         )
@@ -224,7 +242,7 @@ Deno.serve(async (req) => {
 
     if (errorConfig) {
       console.error('Error leyendo config_tienda:', errorConfig)
-      return json({ error: 'No pudimos leer la configuración de la tienda.' }, { status: 500 })
+      return responder({ error: 'No pudimos leer la configuración de la tienda.' }, { status: 500 })
     }
 
     const cfg = new Map((filasConfig ?? []).map((c) => [c.clave, c.valor]))
@@ -238,13 +256,30 @@ Deno.serve(async (req) => {
     const umbralEnvioGratis = Number(cfg.get('umbral_envio_gratis')) || 0
 
     // ---------------------------------------------------------------
+    // PASO 1.5: liberar reservas vencidas y órdenes abandonadas antes de
+    // verificar stock. Best-effort: si las migraciones todavía no se
+    // aplicaron, no se bloquea la compra.
+    // ---------------------------------------------------------------
+    const { error: errReservasVencidas } = await supabase.rpc('liberar_reservas_vencidas')
+    if (errReservasVencidas) {
+      console.warn('No se pudieron liberar reservas vencidas:', errReservasVencidas.message)
+    }
+
+    const { error: errVencidas } = await supabase.rpc('liberar_ordenes_vencidas', {
+      p_minutos: 40,
+    })
+    if (errVencidas) {
+      console.warn('No se pudieron liberar órdenes vencidas:', errVencidas.message)
+    }
+
+    // ---------------------------------------------------------------
     // PASO 2: releer los precios REALES desde `productos`.
     // ---------------------------------------------------------------
     const itemsInput = items as ItemInput[]
     const ids = itemsInput.map((i) => String(i.producto_id ?? '').trim())
 
     if (ids.some((id) => !id)) {
-      return json({ error: 'Hay ítems sin producto_id.' }, { status: 400 })
+      return responder({ error: 'Hay ítems sin producto_id.' }, { status: 400 })
     }
 
     // Dos líneas del mismo producto+talle se sumarían en el carrito del
@@ -253,7 +288,7 @@ Deno.serve(async (req) => {
     // front agrupe antes de crear la orden.
     const claves = itemsInput.map((i) => `${String(i.producto_id).trim()}:${String(i.talle ?? '').trim()}`)
     if (new Set(claves).size !== claves.length) {
-      return json(
+      return responder(
         { error: 'El carrito tiene ítems duplicados. Actualizá la página y volvé a intentar.' },
         { status: 400 },
       )
@@ -268,7 +303,7 @@ Deno.serve(async (req) => {
 
     if (errorProductos) {
       console.error('Error leyendo productos:', errorProductos)
-      return json({ error: 'No se pudieron verificar los productos.' }, { status: 500 })
+      return responder({ error: 'No se pudieron verificar los productos.' }, { status: 500 })
     }
 
     const catalogo = new Map<string, ProductoConTalles>(
@@ -299,7 +334,7 @@ Deno.serve(async (req) => {
               : 'Algunos productos de tu carrito ya no están disponibles.'
             : 'Algunos productos de tu carrito ya no están disponibles.'
 
-      return json(
+      return responder(
         {
           error,
           code: 'PRODUCTOS_NO_DISPONIBLES',
@@ -326,25 +361,25 @@ Deno.serve(async (req) => {
 
       const cantidad = Math.floor(Number(item.cantidad))
       if (!Number.isFinite(cantidad) || cantidad < 1 || cantidad > 99) {
-        return json({ error: 'Cantidad inválida en el carrito.' }, { status: 400 })
+        return responder({ error: 'Cantidad inválida en el carrito.' }, { status: 400 })
       }
 
       const talle = String(item.talle ?? '').trim()
       if (!talle) {
-        return json({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
+        return responder({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
       }
 
       const variacion = (producto.variaciones_stock ?? []).find((v) => String(v.talle) === talle)
 
       if (!variacion) {
-        return json(
+        return responder(
           { error: `El talle ${talle} no existe para "${producto.nombre}".` },
           { status: 409 },
         )
       }
 
       if (Number(variacion.stock_disponible) < cantidad) {
-        return json(
+        return responder(
           {
             error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${variacion.stock_disponible}.`,
           },
@@ -371,7 +406,7 @@ Deno.serve(async (req) => {
     const { promociones, error: errorPromociones } = await cargarPromocionesActivas(supabase)
     if (errorPromociones) {
       console.error('Error leyendo promociones:', errorPromociones)
-      return json(
+      return responder(
         { error: 'No pudimos verificar las promociones vigentes. Intentá de nuevo.' },
         { status: 500 },
       )
@@ -431,7 +466,7 @@ Deno.serve(async (req) => {
 
       const resultado = validarCupon((cupon ?? null) as Cupon | null, subtotalPostPromociones)
       if (!resultado.ok) {
-        return json({ error: resultado.motivo ?? 'El cupón no es válido.' }, { status: 409 })
+        return responder({ error: resultado.motivo ?? 'El cupón no es válido.' }, { status: 409 })
       }
 
       descuentoCupon = resultado.descuento
@@ -488,14 +523,14 @@ Deno.serve(async (req) => {
     if (!esRetiro && quoteToken) {
       quote = await verificarCotizacion(quoteToken, quoteSecret)
       if (!quote) {
-        return json(
+        return responder(
           { error: 'La cotización de envío venció o no es válida. Volvé a cotizar.' },
           { status: 409 },
         )
       }
 
       if (quote.cp !== codigoPostalDigits) {
-        return json(
+        return responder(
           { error: 'La cotización de envío no corresponde al código postal ingresado.' },
           { status: 409 },
         )
@@ -503,7 +538,7 @@ Deno.serve(async (req) => {
 
       const hashActual = await hashCarrito(itemsResueltos)
       if (quote.items_hash !== hashActual) {
-        return json(
+        return responder(
           { error: 'El carrito cambió desde que cotizaste el envío. Volvé a cotizar.' },
           { status: 409 },
         )
@@ -516,7 +551,7 @@ Deno.serve(async (req) => {
       costoEnvioFinal = 0
     } else {
       if (!quote) {
-        return json(
+        return responder(
           { error: 'No pudimos validar el envío. Volvé a elegir una opción de envío.' },
           { status: 409 },
         )
@@ -526,14 +561,14 @@ Deno.serve(async (req) => {
       // gratis por monto. Si el subtotal real no alcanza el umbral, se
       // rechaza: evita que alguien fuerce un quote gratis con un subtotal falso.
       if (quote.costo === 0) {
-        return json(
+        return responder(
           { error: 'El envío gratis no corresponde para este carrito. Volvé a cotizar.' },
           { status: 409 },
         )
       }
 
       if (quote.costo < 0 || quote.costo > 500_000) {
-        return json({ error: 'El costo de envío cotizado no es válido.' }, { status: 409 })
+        return responder({ error: 'El costo de envío cotizado no es válido.' }, { status: 409 })
       }
 
       costoEnvioFinal = round2(quote.costo)
@@ -542,7 +577,7 @@ Deno.serve(async (req) => {
     const montoTotal = round2(subtotalConDescuento + costoEnvioFinal)
 
     if (montoTotal < 0) {
-      return json({ error: 'El total calculado no es válido.' }, { status: 500 })
+      return responder({ error: 'El total calculado no es válido.' }, { status: 500 })
     }
 
     // ---------------------------------------------------------------
@@ -584,7 +619,7 @@ Deno.serve(async (req) => {
 
     if (errOrden) {
       console.error('Error creando orden:', errOrden)
-      return json({ error: 'No pudimos registrar el pedido.' }, { status: 500 })
+      return responder({ error: 'No pudimos registrar el pedido.' }, { status: 500 })
     }
 
     const { error: errItems } = await supabase.from('orden_items').insert(
@@ -601,7 +636,7 @@ Deno.serve(async (req) => {
       // No dejamos una orden huérfana sin items.
       await supabase.from('ordenes').delete().eq('id', ordenId)
       console.error('Error creando items de la orden:', errItems)
-      return json({ error: 'No pudimos registrar los productos del pedido.' }, { status: 500 })
+      return responder({ error: 'No pudimos registrar los productos del pedido.' }, { status: 500 })
     }
 
     const { error: errReserva } = await supabase.rpc('asegurar_reserva', {
@@ -612,7 +647,7 @@ Deno.serve(async (req) => {
     if (errReserva) {
       console.error('Error reservando stock:', errReserva)
       await supabase.from('ordenes').delete().eq('id', ordenId)
-      return json(
+      return responder(
         { error: 'No hay stock suficiente para completar el pedido. Revisá tu carrito.' },
         { status: 409 },
       )
@@ -629,7 +664,7 @@ Deno.serve(async (req) => {
         console.error('Error reservando cupón:', errReservaCupon)
         await supabase.rpc('liberar_reserva', { p_orden_id: ordenId })
         await supabase.from('ordenes').delete().eq('id', ordenId)
-        return json(
+        return responder(
           { error: 'El cupón ya no está disponible. Revisá tu carrito e intentá de nuevo.' },
           { status: 409 },
         )
@@ -648,7 +683,7 @@ Deno.serve(async (req) => {
     // ---------------------------------------------------------------
     // PASO 8: devolver el desglose real, para que el front lo muestre.
     // ---------------------------------------------------------------
-    return json(
+    return responder(
       {
         ordenId,
         monto_total: montoTotal,
@@ -666,7 +701,11 @@ Deno.serve(async (req) => {
       { status: 201 },
     )
   } catch (err) {
-    console.error('crear-orden error:', err)
-    return json({ error: 'Error inesperado al crear el pedido.' }, { status: 500 })
+    const detalle = err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+    console.error('crear-orden error:', detalle, err)
+    return responder(
+      { error: 'Error inesperado al crear el pedido. Intentá de nuevo en unos minutos.' },
+      { status: 500 },
+    )
   }
 })

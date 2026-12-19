@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: 'El monto pagado no coincide con el pedido.' }, { status: 409 })
     }
 
-    const estadoPagoMp = String(payment?.status ?? '')
+    const estadoPagoMp = String(payment?.status ?? '').toLowerCase()
     const mpPaymentId = String(paymentId)
     const yaProcesado = orden.mp_payment_id === mpPaymentId && orden.estado_pago === 'pagado'
 
@@ -231,22 +231,41 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: estadoPagoMp })
     }
 
-    if (estadoPagoMp === 'rejected' || estadoPagoMp === 'cancelled') {
-      const { error: errUpdate } = await supabase
+    if (
+      estadoPagoMp === 'rejected' ||
+      estadoPagoMp === 'cancelled' ||
+      estadoPagoMp === 'expired'
+    ) {
+      const { data: cancelada, error: errUpdate } = await supabase
         .from('ordenes')
         .update({
           mp_payment_id: mpPaymentId,
           mp_pago_detalle: payment,
           estado_pago: 'fallido',
+          estado: 'cancelado',
           updated_at: new Date().toISOString(),
         })
         .eq('id', ordenId)
         .neq('estado_pago', 'pagado')
+        .select('id')
+        .maybeSingle()
 
       if (errUpdate) {
         console.error('mercadopago-webhook: error actualizando orden rechazada:', errUpdate.message)
         return json({ ok: false, error: 'No se pudo procesar el webhook.' }, { status: 500 })
       }
+
+      if (cancelada) {
+        // Idempotente: liberar_reserva() solo repone reservas activas.
+        const { error: errLibres } = await supabase.rpc('liberar_reserva', {
+          p_orden_id: ordenId,
+        })
+        if (errLibres) {
+          console.error('mercadopago-webhook: error liberando reserva:', errLibres.message)
+          return json({ ok: false, error: 'No se pudo liberar el stock.' }, { status: 500 })
+        }
+      }
+
       return json({ ok: true, status: estadoPagoMp })
     }
 

@@ -228,6 +228,24 @@ Deno.serve(async (req) => {
       return json({ error: 'No se pudo actualizar el pedido.' }, { status: 500 })
     }
 
+    if (nuevoEstado === 'cancelado') {
+      // liberar_reserva() solo toca reservas con estado='activa', así que
+      // repetir la cancelación no vuelve a sumar stock.
+      const { error: errLiberar } = await supabase.rpc('liberar_reserva', {
+        p_orden_id: orden_id,
+      })
+      if (errLiberar) {
+        console.error('admin-estado-orden: error liberando reserva:', errLiberar.message)
+        return json(
+          {
+            error: 'El estado se actualizó pero no se pudo liberar el stock. Reintentá en unos segundos.',
+            estado_actualizado: true,
+          },
+          { status: 500 },
+        )
+      }
+    }
+
     return json({
       ok: true,
       id: orden_id,
