@@ -4,6 +4,8 @@ import { useAuth } from '../context/auth'
 import { getMisPedidos, ESTADO_PEDIDO_LABEL, ESTADO_PEDIDO_CLASS } from '../lib/misPedidos'
 import type { OrdenConItems } from '../lib/misPedidos'
 import { ImagenSegura } from '../components/ImagenSegura'
+import { DatosBancarios } from '../components/DatosBancarios'
+import { UploadComprobante } from '../components/UploadComprobante'
 import { usePerfil, type DatosPerfil } from '../hooks/usePerfil'
 import { listarProductosFavoritos } from '../lib/favoritos'
 import { ProductCard } from '../components/ProductCard'
@@ -111,6 +113,14 @@ function PerfilAutenticado({
     }
   }, [userId])
 
+  function marcarComprobanteEnviado(ordenId: string) {
+    setPedidos((prev) =>
+      prev.map((pedido) =>
+        pedido.id === ordenId ? { ...pedido, estado: 'pendiente_verificacion' } : pedido,
+      ),
+    )
+  }
+
   const [productosFav, setProductosFav] = useState<ProductoConStock[]>([])
   const [cargandoFavs, setCargandoFavs] = useState(false)
   const [errorFavs, setErrorFavs] = useState<string | null>(null)
@@ -199,7 +209,15 @@ function PerfilAutenticado({
             </div>
           ) : (
             <div className="space-y-4">
-              {pedidos.map((pedido, idx) => (
+              {pedidos.map((pedido, idx) => {
+                const transferenciaPendiente =
+                  pedido.metodo_pago === 'transferencia' &&
+                  pedido.estado_pago !== 'pagado' &&
+                  !['pagado', 'enviado', 'entregado', 'cancelado'].includes(pedido.estado)
+                const comprobanteEnviado =
+                  Boolean(pedido.comprobante_url) || pedido.estado === 'pendiente_verificacion'
+
+                return (
                 <article key={pedido.id} className="card bg-base-100 shadow-sm overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2 p-5 border-b border-base-200">
                     <div>
@@ -264,9 +282,29 @@ function PerfilAutenticado({
                         Total: <span className="text-primary">${Number(pedido.monto_total).toLocaleString('es-AR')}</span>
                       </p>
                     </div>
+
+                    {transferenciaPendiente && (
+                      <div className="mt-5 pt-5 border-t border-base-200 grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <section className="bg-base-200 rounded-2xl p-5">
+                          <h3 className="font-semibold text-sm mb-1">Datos de la cuenta</h3>
+                          <p className="text-xs opacity-60 mb-3">
+                            Transferí el importe exacto y después subí el comprobante.
+                          </p>
+                          <DatosBancarios monto={Number(pedido.monto_total)} />
+                        </section>
+
+                        <UploadComprobante
+                          ordenId={pedido.id}
+                          enviado={comprobanteEnviado}
+                          permitirReemplazo
+                          onEnviado={() => marcarComprobanteEnviado(pedido.id)}
+                        />
+                      </div>
+                    )}
                   </div>
                 </article>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>
