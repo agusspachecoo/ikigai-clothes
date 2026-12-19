@@ -19,6 +19,11 @@ export type ResultadoValidacion =
   | { ok: true }
   | { ok: false; colisiones: Colision[]; motivo?: string }
 
+export interface ResultadoSincronizacionCarrito {
+  cambios: string[]
+  error: string | null
+}
+
 export interface CartContextValue {
   items: CartItem[]
   count: number
@@ -48,6 +53,16 @@ export interface CartContextValue {
   ) => void
   eliminarItem: (productoId: string, talle: string) => void
   eliminarProductos: (productoIds: string[]) => void
+  /**
+   * Relee los productos del carrito desde Supabase antes del checkout:
+   * actualiza precio/stock y quita ítems inexistentes o inactivos. El stock
+   * autoritativo lo valida el servidor; con `quitarSinStock` (usado cuando
+   * `crear-orden` ya rechazó por stock) también quita ítems en 0 y ajusta
+   * cantidades al stock disponible.
+   */
+  sincronizarConCatalogo: (opciones?: {
+    quitarSinStock?: boolean
+  }) => Promise<ResultadoSincronizacionCarrito>
   actualizarCantidad: (productoId: string, talle: string, cantidad: number) => void
   removerOutfitCompleto: (outfitId: string) => void
   vaciar: () => void

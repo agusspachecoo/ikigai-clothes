@@ -47,6 +47,36 @@ export async function crearPreferenciaMP(
   }
 }
 
+/**
+ * Cancela una orden pendiente para liberar su reserva de stock. Se usa cuando
+ * el comprador abandona o modifica un intento anterior antes de pagar.
+ */
+export async function cancelarOrdenPendiente(
+  ordenId: string,
+  ordenToken?: string | null,
+): Promise<{ ok: boolean; error: string | null }> {
+  if (!ordenId) return { ok: true, error: null }
+
+  try {
+    const { data, error } = await supabase.functions.invoke('cancelar-orden', {
+      body: {
+        ordenId,
+        ordenToken: ordenToken || undefined,
+      },
+    })
+
+    if (error) {
+      return { ok: false, error: await leerError(error) }
+    }
+
+    const respuesta = (data ?? {}) as { ok?: boolean; error?: string }
+    if (respuesta.error) return { ok: false, error: respuesta.error }
+    return { ok: respuesta.ok !== false, error: null }
+  } catch {
+    return { ok: false, error: 'No se pudo cancelar el pedido pendiente.' }
+  }
+}
+
 async function leerError(error: { message: string; context?: Response }): Promise<string> {
   try {
     const ctx = (error as { context?: Response }).context

@@ -4,8 +4,14 @@ import { useCart } from '../context/cart'
 import { useAuth } from '../context/auth'
 import { useTienda } from '../context/tienda'
 import { usePerfil } from '../hooks/usePerfil'
-import { crearOrden } from '../lib/ordenes'
-import { crearPreferenciaMP } from '../lib/mercadopago'
+import { crearOrden, type DatosOrden } from '../lib/ordenes'
+import { cancelarOrdenPendiente, crearPreferenciaMP } from '../lib/mercadopago'
+import {
+  clavePedido,
+  guardarPedidoPendiente,
+  leerPedidoPendienteActual,
+  limpiarPedidoPendiente,
+} from '../lib/pedidoPendiente'
 import { claveOpcion, nombreTransporte, ORIGEN_CP, type OpcionEnvio, type ResultadoCotizacion } from '../lib/tarifasEnvio'
 import { cotizarEnvio } from '../lib/cotizacionEnvio'
 import { PASOS_PAGO, TEXTO_METODO, type MetodoPago } from '../lib/pagos'
@@ -90,6 +96,7 @@ export function Checkout() {
     total,
     vaciar,
     eliminarProductos,
+    sincronizarConCatalogo,
     cupon,
     totalesTarjeta,
     totalesTransferencia,
@@ -288,6 +295,11 @@ export function Checkout() {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center">
         <h2 className="text-2xl font-bold mb-4">Tu carrito está vacío</h2>
+        {avisoMsg && (
+          <p role="status" className="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+            {avisoMsg}
+          </p>
+        )}
         <p className="opacity-60 mb-8">Agregá productos para continuar con la compra.</p>
         <Link to="/catalogo" className="btn btn-primary">Ir al Catálogo</Link>
       </div>
@@ -387,6 +399,9 @@ export function Checkout() {
     setEnviando(true)
 
     const nombreCompleto = form.nombre.trim()
+    const direccionEntrega = retiro ? 'Retiro en showroom' : form.direccion.trim()
+    const cpEntrega = retiro ? '' : form.codigo_postal.trim()
+    const cuponCodigo = cupon?.codigo ?? null
     const envioLabel = retiro
       ? 'Retiro en showroom'
       : cpActual === '3360'
@@ -395,16 +410,16 @@ export function Checkout() {
           ? `${etiquetaTransporte(opcionEnvio)} · GRATIS`
           : `${etiquetaTransporte(opcionEnvio)} · $${formatearPrecio(costoEnvio)}`
 
-    const res = await crearOrden({
+    const datosOrden: DatosOrden = {
       cliente_nombre: nombreCompleto,
       cliente_email: form.email.trim(),
       cliente_telefono: form.telefono.trim(),
       cliente_dni: form.dni.trim(),
-      direccion: retiro ? 'Retiro en showroom' : form.direccion.trim(),
-      codigo_postal: retiro ? '' : form.codigo_postal.trim(),
+      direccion: direccionEntrega,
+      codigo_postal: cpEntrega,
       metodo_pago: metodoPago,
       costo_envio: retiro ? 0 : costoEnvio,
-      cupon_codigo: cupon?.codigo ?? null,
+      cupon_codigo: cuponCodigo,
       envio: retiro
         ? { metodo: 'retiro' }
         : {
@@ -423,13 +438,94 @@ export function Checkout() {
             seleccion: opcionEnvio,
             cotizacion,
           },
-      items: items.map(i => ({
+      items: items.map((i) => ({
         producto_id: i.producto_id,
         talle: i.talle,
         cantidad: i.cantidad,
         precio_unitario: i.precio_unitario,
       })),
+    }
+
+    const clave = clavePedido({
+      cliente_nombre: datosOrden.cliente_nombre,
+      cliente_email: datosOrden.cliente_email,
+      cliente_telefono: datosOrden.cliente_telefono,
+      cliente_dni: datosOrden.cliente_dni,
+      direccion: datosOrden.direccion,
+      codigo_postal: datosOrden.codigo_postal,
+      metodo_pago: datosOrden.metodo_pago,
+      costo_envio: datosOrden.costo_envio,
+      cupon_codigo: datosOrden.cupon_codigo ?? null,
+      items: datosOrden.items,
+      envio: retiro
+        ? { metodo: 'retiro' }
+        : {
+            metodo: 'envio',
+            carrier: datosOrden.envio?.carrier,
+            service_type: datosOrden.envio?.service_type,
+          },
     })
+
+    const pendienteActual = leerPedidoPendienteActual()
+    if (pendienteActual && pendienteActual.clave !== clave) {
+      const cancelacion = await cancelarOrdenPendiente(
+        pendienteActual.ordenId,
+        pendienteActual.ordenToken,
+      )
+      if (!cancelacion.ok) {
+        setEnviando(false)
+        setErrorMsg(
+          cancelacion.error ??
+            'No pudimos liberar el pedido anterior. Esperá unos segundos y volvé a intentar.',
+        )
+        return
+      }
+      limpiarPedidoPendiente()
+    }
+
+    if (metodoPago === 'mercadopago' && pendienteActual?.clave === clave) {
+      const pref = await crearPreferenciaMP(pendienteActual.ordenId, pendienteActual.ordenToken)
+
+      if (!pref.error && pref.init_point) {
+        guardarResumen(pendienteActual.resumen)
+        window.location.href = pref.init_point
+        return
+      }
+
+      const error = pref.error ?? 'No se pudo iniciar el pago.'
+      if (/ya está pagado|ya fue pagado/i.test(error)) {
+        setEnviando(false)
+        setErrorMsg(error)
+        return
+      }
+
+      if (
+        /cancelad|no existe|no encontrad|expirad|stock insuficiente|no tiene productos|no se paga/i.test(
+          error,
+        )
+      ) {
+        await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken)
+        limpiarPedidoPendiente()
+      } else {
+        setEnviando(false)
+        setErrorMsg(error)
+        return
+      }
+    }
+
+    const sync = await sincronizarConCatalogo()
+    if (sync.error) {
+      setEnviando(false)
+      setErrorMsg(sync.error)
+      return
+    }
+    if (sync.cambios.length > 0) {
+      setEnviando(false)
+      setAvisoMsg(`${sync.cambios.join(' ')} Revisá tu carrito y volvé a intentar.`)
+      return
+    }
+
+    const res = await crearOrden(datosOrden)
 
     if (res.error) {
       setEnviando(false)
@@ -445,6 +541,17 @@ export function Checkout() {
           `Quitamos del carrito los productos que ya no están disponibles${detalle}. Revisá tu pedido y volvé a intentar.`,
         )
         setErrorMsg(null)
+        return
+      }
+
+      if (res.code === 'STOCK_INSUFICIENTE') {
+        const actualizado = await sincronizarConCatalogo({ quitarSinStock: true })
+        if (actualizado.cambios.length > 0) {
+          setAvisoMsg(
+            `${actualizado.cambios.join(' ')} Revisá tu carrito y volvé a intentar.`,
+          )
+        }
+        setErrorMsg(actualizado.error ?? res.error ?? 'No hay stock suficiente.')
         return
       }
 
@@ -465,7 +572,7 @@ export function Checkout() {
       costoEnvio: res.costo_envio ?? costoEnvioCobrado,
       envioGratis: res.envio_gratis ?? false,
       total: res.monto_total ?? totalFinal,
-      cuponCodigo: cupon?.codigo ?? null,
+      cuponCodigo,
       envioLabel,
       retiro,
       nombre: nombreCompleto,
@@ -481,12 +588,21 @@ export function Checkout() {
       return
     }
 
+    guardarPedidoPendiente({
+      clave,
+      ordenId: res.ordenId,
+      ordenToken: res.guestToken ?? null,
+      resumen: pedido,
+    })
+
     const pref = await crearPreferenciaMP(res.ordenId, res.guestToken)
 
     setEnviando(false)
 
     if (pref.error || !pref.init_point) {
-      setErrorMsg(pref.error ?? 'No se pudo iniciar el pago.')
+      setErrorMsg(
+        `${pref.error ?? 'No se pudo iniciar el pago.'} Tu pedido quedó reservado: volvé a intentar sin recargar el carrito.`,
+      )
       return
     }
 

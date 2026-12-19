@@ -369,19 +369,30 @@ Deno.serve(async (req) => {
         return responder({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
       }
 
-      const variacion = (producto.variaciones_stock ?? []).find((v) => String(v.talle) === talle)
+      const variacionesTalle = (producto.variaciones_stock ?? []).filter(
+        (v) => String(v.talle).trim() === talle,
+      )
 
-      if (!variacion) {
+      if (variacionesTalle.length === 0) {
         return responder(
           { error: `El talle ${talle} no existe para "${producto.nombre}".` },
           { status: 409 },
         )
       }
 
-      if (Number(variacion.stock_disponible) < cantidad) {
+      const stockDisponible = variacionesTalle.reduce(
+        (total, v) => total + (Number(v.stock_disponible) || 0),
+        0,
+      )
+
+      if (stockDisponible < cantidad) {
         return responder(
           {
-            error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${variacion.stock_disponible}.`,
+            error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${Math.max(0, stockDisponible)}.`,
+            code: 'STOCK_INSUFICIENTE',
+            producto_id: String(producto.id),
+            talle,
+            stock_disponible: Math.max(0, stockDisponible),
           },
           { status: 409 },
         )

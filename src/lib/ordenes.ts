@@ -58,6 +58,9 @@ export interface ErrorCrearOrden {
   error?: string
   code?: string
   productos_invalidos?: ProductoInvalido[]
+  producto_id?: string
+  talle?: string
+  stock_disponible?: number
 }
 
 /**
@@ -137,6 +140,9 @@ async function leerError(
           error: cuerpo.error ?? error.message ?? 'No pudimos crear el pedido.',
           code: cuerpo.code,
           productos_invalidos: cuerpo.productos_invalidos,
+          producto_id: cuerpo.producto_id,
+          talle: cuerpo.talle,
+          stock_disponible: cuerpo.stock_disponible,
         }
       }
     }

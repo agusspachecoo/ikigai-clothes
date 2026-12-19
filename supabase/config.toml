@@ -15,6 +15,9 @@ verify_jwt = true
 [functions.create-preference]
 verify_jwt = true
 
+[functions.cancelar-orden]
+verify_jwt = true
+
 [functions.cotizar-envio]
 verify_jwt = true
 

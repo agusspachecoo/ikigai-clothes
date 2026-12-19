@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CartItem } from '../types/cart'
-import { CartContext, type DetallePrenda, type ItemNuevo, type ResultadoValidacion } from './cart'
+import {
+  CartContext,
+  type DetallePrenda,
+  type ItemNuevo,
+  type ResultadoSincronizacionCarrito,
+  type ResultadoValidacion,
+} from './cart'
 import { supabase } from '../lib/supabase'
 import type { CuponAplicado } from '../lib/cupones'
 import type { OutfitComposicion } from '../lib/outfits'
 import { claveVariante, detectarColisiones, idsOutfitsARemover, type Colision } from '../lib/conflictos'
 import type { Promocion } from '../lib/promociones'
 import { normalizarUrlImagen } from '../lib/imagenes'
+import { formatearPrecio, precioConDescuento } from '../lib/precios'
 import { calcularTotalesCarrito } from '../lib/totales'
 import { useTienda } from './tienda'
 
@@ -406,6 +413,113 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [commit],
   )
 
+  const sincronizarConCatalogo = useCallback(async (
+    opciones: { quitarSinStock?: boolean } = {},
+  ): Promise<ResultadoSincronizacionCarrito> => {
+    const quitarSinStock = opciones.quitarSinStock === true
+    const ids = [...new Set(itemsRef.current.map((i) => String(i.producto_id)))].filter(Boolean)
+    if (ids.length === 0) return { cambios: [], error: null }
+
+    const { data, error } = await supabase
+      .from('productos')
+      .select('id, nombre, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
+      .in('id', ids)
+
+    if (error) {
+      return {
+        cambios: [],
+        error: 'No pudimos verificar el stock actualizado. Intentá de nuevo.',
+      }
+    }
+
+    type ProductoCarrito = {
+      id: string
+      nombre: string
+      precio: number
+      discount_percent: number | null
+      activo: boolean | null
+      variaciones_stock: { talle: string; stock_disponible: number }[] | null
+    }
+
+    const catalogo = new Map<string, ProductoCarrito>(
+      ((data ?? []) as ProductoCarrito[]).map((p) => [String(p.id), p]),
+    )
+    const idsConsultados = new Set(ids)
+    const cambios: string[] = []
+    let modificado = false
+
+    const siguientes = itemsRef.current.flatMap((item) => {
+      if (!idsConsultados.has(String(item.producto_id))) return [item]
+
+      const producto = catalogo.get(String(item.producto_id))
+      const etiqueta = `${item.nombre || producto?.nombre || 'Producto'} (talle ${item.talle})`
+
+      if (!producto || producto.activo === false) {
+        cambios.push(`${etiqueta} ya no está disponible y lo quitamos del carrito.`)
+        modificado = true
+        return []
+      }
+
+      const variacionesTalle = (producto.variaciones_stock ?? []).filter(
+        (v) => String(v.talle).trim() === String(item.talle).trim(),
+      )
+      const stock = variacionesTalle.reduce(
+        (total, v) => total + (Number(v.stock_disponible) || 0),
+        0,
+      )
+
+      if (variacionesTalle.length === 0) {
+        cambios.push(`${etiqueta} ya no existe y lo quitamos del carrito.`)
+        modificado = true
+        return []
+      }
+
+      if (stock <= 0 && quitarSinStock) {
+        cambios.push(`${etiqueta} se quedó sin stock y lo quitamos del carrito.`)
+        modificado = true
+        return []
+      }
+
+      // No recortamos la cantidad en la sincronización previa: el stock en
+      // tabla puede estar descontado por reservas vencidas que `crear-orden`
+      // libera antes de validar. Si el servidor rechaza por stock, se vuelve a
+      // sincronizar con `quitarSinStock: true`.
+      const cantidad =
+        stock > 0 && quitarSinStock ? Math.min(item.cantidad, Math.floor(stock)) : item.cantidad
+      const precio = precioConDescuento(producto.precio, producto.discount_percent)
+      const nombre = String(producto.nombre || item.nombre)
+
+      if (cantidad < item.cantidad) {
+        cambios.push(`${etiqueta}: ajustamos la cantidad a ${cantidad} por stock disponible.`)
+      }
+      if (precio !== item.precio_unitario) {
+        cambios.push(`${etiqueta}: actualizamos el precio a $${formatearPrecio(precio)}.`)
+      }
+
+      if (
+        cantidad !== item.cantidad ||
+        precio !== item.precio_unitario ||
+        stock !== item.stock_disponible ||
+        nombre !== item.nombre
+      ) {
+        modificado = true
+      }
+
+      return [
+        {
+          ...item,
+          nombre,
+          precio_unitario: precio,
+          cantidad,
+          stock_disponible: stock,
+        },
+      ]
+    })
+
+    if (modificado) commit(() => siguientes)
+    return { cambios, error: null }
+  }, [commit])
+
   const actualizarCantidad = useCallback(
     (productoId: string, talle: string, cantidad: number) => {
       commit((prev) =>
@@ -491,6 +605,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       reemplazarConflictosYAgregarOutfit,
       eliminarItem,
       eliminarProductos,
+      sincronizarConCatalogo,
       actualizarCantidad,
       removerOutfitCompleto,
       vaciar,
@@ -518,6 +633,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       reemplazarConflictosYAgregarOutfit,
       eliminarItem,
       eliminarProductos,
+      sincronizarConCatalogo,
       actualizarCantidad,
       removerOutfitCompleto,
       vaciar,

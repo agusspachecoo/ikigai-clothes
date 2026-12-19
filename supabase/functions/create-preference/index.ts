@@ -169,6 +169,41 @@ Deno.serve(async (req) => {
       return json({ error: 'El pedido no tiene productos.' }, { status: 409 })
     }
 
+    // El stock ya fue descontado por `crear-orden` al reservar este pedido.
+    // Antes de comparar contra `variaciones_stock`, liberamos reservas vencidas
+    // de otros pedidos y computamos lo reservado por ESTE pedido para no
+    // rechazar el pago con "Quedan 0" por culpa de la propia reserva.
+    const { error: errReservasVencidas } = await supabase.rpc('liberar_reservas_vencidas')
+    if (errReservasVencidas) {
+      console.warn(
+        'create-preference: no se pudieron liberar reservas vencidas:',
+        errReservasVencidas.message,
+      )
+    }
+
+    const { data: reservasPropias, error: errorReservasPropias } = await supabase
+      .from('reservas_stock')
+      .select('producto_id, talle, cantidad')
+      .eq('orden_id', ordenId)
+      .eq('estado', 'activa')
+
+    if (errorReservasPropias) {
+      console.error('Error leyendo reservas del pedido:', errorReservasPropias)
+      return json(
+        { error: 'No pudimos verificar la reserva de stock del pedido.' },
+        { status: 500 },
+      )
+    }
+
+    const reservadoPropio = new Map<string, number>()
+    for (const reserva of reservasPropias ?? []) {
+      const clave = `${String(reserva.producto_id)}::${String(reserva.talle).trim()}`
+      reservadoPropio.set(
+        clave,
+        (reservadoPropio.get(clave) ?? 0) + (Number(reserva.cantidad) || 0),
+      )
+    }
+
     const costoEnvioOrden = Number(orden.costo_envio ?? 0) || 0
     const carrierEnvioOrden =
       (orden.envio_detalle as { carrier?: string | null } | null)?.carrier ?? null
@@ -248,20 +283,33 @@ Deno.serve(async (req) => {
         return json({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
       }
 
-      const variaciones = producto.variaciones_stock ?? []
-      const variacion = variaciones.find((v) => String(v.talle) === talle)
+      const variacionesTalle = (producto.variaciones_stock ?? []).filter(
+        (v) => String(v.talle).trim() === talle,
+      )
 
-      if (!variacion) {
+      if (variacionesTalle.length === 0) {
         return json(
           { error: `El talle ${talle} no existe para "${producto.nombre}".` },
           { status: 409 },
         )
       }
 
-      if (Number(variacion.stock_disponible) < cantidad) {
+      const stockEnTabla = variacionesTalle.reduce(
+        (total, v) => total + (Number(v.stock_disponible) || 0),
+        0,
+      )
+      const stockReservadoPorEstePedido =
+        reservadoPropio.get(`${String(producto.id)}::${talle}`) ?? 0
+      const stockEfectivo = stockEnTabla + stockReservadoPorEstePedido
+
+      if (stockEfectivo < cantidad) {
         return json(
           {
-            error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${variacion.stock_disponible}.`,
+            error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${Math.max(0, stockEfectivo)}.`,
+            code: 'STOCK_INSUFICIENTE',
+            producto_id: String(producto.id),
+            talle,
+            stock_disponible: Math.max(0, stockEfectivo),
           },
           { status: 409 },
         )
