@@ -588,24 +588,22 @@ export async function actualizarEstadoOrden(id: string, estado: EstadoOrden) {
 export async function actualizarComprobanteOrden(
   id: string,
   comprobanteUrl: string,
-  ordenToken?: string | null,
+  ordenToken: string | null | undefined,
+  pathToken: string,
 ) {
   const { data, error } = await supabase.functions.invoke('registrar-comprobante', {
-    body: { ordenId: id, path: comprobanteUrl, ordenToken: ordenToken || undefined },
+    body: {
+      ordenId: id,
+      path: comprobanteUrl,
+      pathToken,
+      ordenToken: ordenToken || undefined,
+    },
   })
 
   if (error) {
-    let mensaje = error.message
-    try {
-      const contexto = (error as { context?: Response }).context
-      if (contexto && typeof contexto.json === 'function') {
-        const cuerpo = (await contexto.json()) as { error?: string }
-        if (cuerpo?.error) mensaje = cuerpo.error
-      }
-    } catch {
-      return { error: mensaje }
+    return {
+      error: await leerErrorFuncion(error, 'No se pudo vincular el comprobante.'),
     }
-    return { error: mensaje }
   }
 
   const respuesta = (data ?? {}) as { ok?: boolean; error?: string }
@@ -634,18 +632,24 @@ export async function subirComprobante(
   })
 
   if (error) {
-    return { url: null, error: await leerErrorFuncion(error, 'No se pudo preparar el comprobante.') }
+    return {
+      url: null,
+      pathToken: null,
+      error: await leerErrorFuncion(error, 'No se pudo preparar el comprobante.'),
+    }
   }
 
   const preparado = (data ?? {}) as {
     path?: string
     token?: string
     comprobanteUrl?: string
+    pathToken?: string
     error?: string
   }
-  if (preparado.error || !preparado.path || !preparado.token) {
+  if (preparado.error || !preparado.path || !preparado.token || !preparado.pathToken) {
     return {
       url: null,
+      pathToken: null,
       error: preparado.error ?? 'No se pudo preparar el comprobante.',
     }
   }
@@ -657,11 +661,16 @@ export async function subirComprobante(
       cacheControl: '3600',
     })
 
-  if (uploadError) return { url: null, error: uploadError.message }
+  if (uploadError) return { url: null, pathToken: null, error: uploadError.message }
 
   // El bucket es privado (migración 022): se guarda el path, no una URL pública.
-  // Ver `comprobanteFirmado()` para abrirlo.
-  return { url: preparado.comprobanteUrl ?? preparado.path, error: null }
+  // Ver `comprobanteFirmado()` para abrirlo. `pathToken` es la firma HMAC que
+  // exige `registrar-comprobante` para vincular exactamente este path.
+  return {
+    url: preparado.comprobanteUrl ?? preparado.path,
+    pathToken: preparado.pathToken,
+    error: null,
+  }
 }
 
 async function leerErrorFuncion(

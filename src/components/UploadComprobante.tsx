@@ -94,25 +94,37 @@ export function UploadComprobante({
     setSubiendo(true)
     setUploadError(null)
 
-    const { url, error } = await subirComprobante(comprobanteFile, ordenId, ordenToken)
-    if (error || !url) {
+    try {
+      const { url, pathToken, error } = await subirComprobante(
+        comprobanteFile,
+        ordenId,
+        ordenToken,
+      )
+      if (error || !url || !pathToken) {
+        setUploadError(error ?? 'No se pudo subir el comprobante.')
+        return
+      }
+
+      const { error: updateError } = await actualizarComprobanteOrden(
+        ordenId,
+        url,
+        ordenToken,
+        pathToken,
+      )
+      if (updateError) {
+        setUploadError(updateError)
+        return
+      }
+
+      setComprobanteFile(null)
+      actualizarPreview(null)
+      setInfoCompresion(null)
+      onEnviado()
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'No se pudo subir el comprobante.')
+    } finally {
       setSubiendo(false)
-      setUploadError(error ?? 'No se pudo subir el comprobante.')
-      return
     }
-
-    const { error: updateError } = await actualizarComprobanteOrden(ordenId, url, ordenToken)
-    setSubiendo(false)
-
-    if (updateError) {
-      setUploadError('Se subió el archivo pero no se pudo vincular al pedido. Contactanos.')
-      return
-    }
-
-    setComprobanteFile(null)
-    actualizarPreview(null)
-    setInfoCompresion(null)
-    onEnviado()
   }
 
   if (enviado && !permitirReemplazo) {
