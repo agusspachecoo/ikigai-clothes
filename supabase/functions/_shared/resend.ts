@@ -3,7 +3,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 const FROM_POR_DEFECTO = 'Ikigai Clothes <onboarding@resend.dev>'
 const ADMIN_POR_DEFECTO = 'ikigaiclothes.contacto@gmail.com'
-const STORE_URL_POR_DEFECTO = 'https://ikigai-clothes.vercel.app'
+const STORE_URL_POR_DEFECTO = 'https://ikigaiclothes.com.ar'
 
 export interface OrdenEmailItem {
   nombre: string

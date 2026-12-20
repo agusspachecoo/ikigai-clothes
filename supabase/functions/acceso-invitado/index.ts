@@ -11,7 +11,7 @@
 
 import { getSupabaseAdmin, getUsuario, puedeAccederOrden } from '../_shared/auth.ts'
 import type { PromocionAplicada } from '../_shared/promociones.ts'
-import { corsHeaders, json } from '../_shared/cors.ts'
+import { corsHeadersFor, json } from '../_shared/cors.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -54,22 +54,23 @@ function numero(valor: unknown): number {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-  if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, { status: 405 })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeadersFor(req) })
+  const responder = (data: unknown, init?: ResponseInit) => json(data, init, req)
+  if (req.method !== 'POST') return responder({ error: 'Método no permitido.' }, { status: 405 })
 
   try {
     let body: { action?: unknown; ordenId?: unknown; ordenToken?: unknown }
     try {
       body = await req.json()
     } catch {
-      return json({ error: 'Cuerpo JSON inválido.' }, { status: 400 })
+      return responder({ error: 'Cuerpo JSON inválido.' }, { status: 400 })
     }
 
     const action = texto(body.action).toLowerCase()
     const ordenId = texto(body.ordenId)
     const ordenToken = texto(body.ordenToken)
     if (!UUID_RE.test(ordenId)) {
-      return json({ error: 'ordenId inválido.' }, { status: 400 })
+      return responder({ error: 'ordenId inválido.' }, { status: 400 })
     }
 
     const supabase = getSupabaseAdmin()
@@ -83,28 +84,28 @@ Deno.serve(async (req) => {
 
     if (errOrden) {
       console.error('acceso-invitado: error leyendo orden:', errOrden.message)
-      return json({ error: 'No se pudo leer el pedido.' }, { status: 500 })
+      return responder({ error: 'No se pudo leer el pedido.' }, { status: 500 })
     }
 
     if (!orden) {
-      return json({ error: 'Pedido no encontrado.' }, { status: 404 })
+      return responder({ error: 'Pedido no encontrado.' }, { status: 404 })
     }
 
     if (action === 'reclamar') {
       if (!usuario) {
-        return json({ error: 'Necesitás iniciar sesión para guardar el pedido.' }, { status: 401 })
+        return responder({ error: 'Necesitás iniciar sesión para guardar el pedido.' }, { status: 401 })
       }
       if (!usuario.email_confirmed_at || !usuario.email) {
-        return json({ error: 'Confirmá tu email antes de guardar el pedido.' }, { status: 403 })
+        return responder({ error: 'Confirmá tu email antes de guardar el pedido.' }, { status: 403 })
       }
       if (
         String(usuario.email).trim().toLowerCase() !==
         String(orden.cliente_email).trim().toLowerCase()
       ) {
-        return json({ error: 'Pedido no encontrado.' }, { status: 404 })
+        return responder({ error: 'Pedido no encontrado.' }, { status: 404 })
       }
       if (orden.cliente_id && orden.cliente_id !== usuario.id) {
-        return json({ error: 'Pedido no encontrado.' }, { status: 404 })
+        return responder({ error: 'Pedido no encontrado.' }, { status: 404 })
       }
 
       const { error } = await supabase
@@ -122,18 +123,18 @@ Deno.serve(async (req) => {
         // Si otro proceso la reclamó entre la lectura y el UPDATE, el filtro
         // `.is('cliente_id', null)` afecta 0 filas y no devuelve error.
         console.error('acceso-invitado: error reclamando orden:', error.message)
-        return json({ error: 'No se pudo guardar el pedido en tu cuenta.' }, { status: 500 })
+        return responder({ error: 'No se pudo guardar el pedido en tu cuenta.' }, { status: 500 })
       }
 
-      return json({ ok: true })
+      return responder({ ok: true })
     }
 
     if (action !== 'consultar') {
-      return json({ error: 'Acción inválida.' }, { status: 400 })
+      return responder({ error: 'Acción inválida.' }, { status: 400 })
     }
 
     if (!(await puedeAccederOrden(orden, usuario, ordenToken))) {
-      return json({ error: 'Pedido no encontrado.' }, { status: 404 })
+      return responder({ error: 'Pedido no encontrado.' }, { status: 404 })
     }
 
     const { data: filasItems, error: errItems } = await supabase
@@ -143,7 +144,7 @@ Deno.serve(async (req) => {
 
     if (errItems) {
       console.error('acceso-invitado: error leyendo items:', errItems.message)
-      return json({ error: 'No se pudo leer el pedido.' }, { status: 500 })
+      return responder({ error: 'No se pudo leer el pedido.' }, { status: 500 })
     }
 
     const items = ((filasItems ?? []) as unknown as ItemFila[]).map((i) => ({
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
         Number(orden.descuento_outfit ?? 0),
     )
 
-    return json({
+    return responder({
       orden: {
         id: orden.id,
         metodo: orden.metodo_pago,
@@ -200,6 +201,6 @@ Deno.serve(async (req) => {
     })
   } catch (error) {
     console.error('acceso-invitado error:', error)
-    return json({ error: 'Error inesperado.' }, { status: 500 })
+    return responder({ error: 'Error inesperado.' }, { status: 500 })
   }
 })

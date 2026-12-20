@@ -651,8 +651,9 @@ export function Checkout() {
     setEnviando(false)
 
     if (pref.error || !pref.init_point) {
+      const detalle = (pref.error ?? 'No se pudo iniciar el pago.').trim()
       setErrorMsg(
-        `${pref.error ?? 'No se pudo iniciar el pago.'} Tu pedido quedó reservado: volvé a intentar sin recargar el carrito.`,
+        `${detalle} Tu pedido quedó reservado: volvé a intentar sin recargar el carrito.`,
       )
       return
     }

@@ -15,7 +15,7 @@
 // ============================================================
 
 import { getSupabaseAdmin } from '../_shared/auth.ts'
-import { corsHeaders, json } from '../_shared/cors.ts'
+import { corsHeadersFor, json } from '../_shared/cors.ts'
 import {
   cotizarConRates,
   cotizarLocal,
@@ -128,20 +128,21 @@ async function firmarOpciones(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-  if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, { status: 405 })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeadersFor(req) })
+  const responder = (data: unknown, init?: ResponseInit) => json(data, init, req)
+  if (req.method !== 'POST') return responder({ error: 'Método no permitido.' }, { status: 405 })
 
   const secret = Deno.env.get('SHIPPING_QUOTE_SECRET') ?? ''
   if (secret.length < 32) {
     console.error('cotizar-envio: falta SHIPPING_QUOTE_SECRET (mínimo 32 caracteres).')
-    return json({ error: 'La cotización de envío no está configurada.' }, { status: 503 })
+    return responder({ error: 'La cotización de envío no está configurada.' }, { status: 503 })
   }
 
   let body: Body
   try {
     body = (await req.json()) as Body
   } catch {
-    return json({ error: 'JSON inválido.' }, { status: 400 })
+    return responder({ error: 'JSON inválido.' }, { status: 400 })
   }
 
   const cp = normalizarCp(body.codigo_postal)
@@ -152,10 +153,10 @@ Deno.serve(async (req) => {
   )
 
   if (cp.length < 4) {
-    return json({ error: 'Ingresá un código postal válido.' }, { status: 400 })
+    return responder({ error: 'Ingresá un código postal válido.' }, { status: 400 })
   }
   if (items.length === 0 || bultos === 0) {
-    return json({ error: 'El carrito está vacío.' }, { status: 400 })
+    return responder({ error: 'El carrito está vacío.' }, { status: 400 })
   }
 
   const itemsHash = await hashCarrito(items)
@@ -167,7 +168,7 @@ Deno.serve(async (req) => {
   if (!resultado) resultado = cotizarLocal(cp, bultos)
 
   if (resultado.opciones.length === 0) {
-    return json(
+    return responder(
       { error: resultado.error ?? 'No hay envíos disponibles para ese código postal.' },
       { status: 422 },
     )
@@ -195,5 +196,5 @@ Deno.serve(async (req) => {
   }
 
   const opciones = await firmarOpciones(resultado, cp, itemsHash, secret)
-  return json({ ...resultado, opciones })
+  return responder({ ...resultado, opciones })
 })

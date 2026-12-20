@@ -21,7 +21,7 @@
 // pagar menos de lo que corresponde.
 // ============================================================
 
-import { corsHeaders, json } from '../_shared/cors.ts'
+import { corsHeadersFor, json } from '../_shared/cors.ts'
 import { getSupabaseAdmin, getUsuario, puedeAccederOrden } from '../_shared/auth.ts'
 import { validarCupon, type Cupon } from '../_shared/cupones.ts'
 import { precioUnitarioReal, round2, type ProductoPrecio } from '../_shared/precios.ts'
@@ -59,7 +59,7 @@ function esUrlPublica(url: string) {
 
 // La app usa BrowserRouter, así que las URLs de retorno van como rutas limpias
 // (`/checkout/success`), sin fragmento hash.
-const STORE_URL_FALLBACK = 'https://ikigai-clothes.vercel.app'
+const STORE_URL_FALLBACK = 'https://ikigaiclothes.com.ar'
 
 function obtenerBackUrls(back: { success?: string; failure?: string; pending?: string } | undefined) {
   // STORE_URL es la variable del backend. Si no está, caemos al dominio de
@@ -89,12 +89,13 @@ function obtenerBackUrls(back: { success?: string; failure?: string; pending?: s
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeadersFor(req) })
+  const responder = (data: unknown, init?: ResponseInit) => json(data, init, req)
 
   try {
     const accessToken = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN')
     if (!accessToken) {
-      return json(
+      return responder(
         { error: 'MERCADOPAGO_ACCESS_TOKEN no configurado en las secrets de Edge Functions.' },
         { status: 500 },
       )
@@ -104,15 +105,15 @@ Deno.serve(async (req) => {
     const { ordenId, ordenToken } = body
 
     if (!ordenId) {
-      return json({ error: 'Falta el ID del pedido.' }, { status: 400 })
+      return responder({ error: 'Falta el ID del pedido.' }, { status: 400 })
     }
 
     const backUrls = obtenerBackUrls(undefined)
     if (!backUrls) {
-      return json(
+      return responder(
         {
           error:
-            'back_urls inválidas. Configurá la secret STORE_URL con la URL de producción en Vercel (ej: https://ikigai-clothes.vercel.app).',
+            'back_urls inválidas. Configurá la secret STORE_URL con la URL de producción (ej: https://ikigaiclothes.com.ar).',
         },
         { status: 400 },
       )
@@ -129,25 +130,25 @@ Deno.serve(async (req) => {
 
     // 404 también cuando no tiene permiso: no se filtra si el pedido existe.
     if (!orden) {
-      return json({ error: 'El pedido no existe.' }, { status: 404 })
+      return responder({ error: 'El pedido no existe.' }, { status: 404 })
     }
 
     const autorizado = await puedeAccederOrden(orden, usuario, String(ordenToken ?? '').trim())
     if (!autorizado) {
-      return json({ error: 'El pedido no existe.' }, { status: 404 })
+      return responder({ error: 'El pedido no existe.' }, { status: 404 })
     }
 
     if (orden.estado_pago === 'pagado') {
-      return json({ error: 'Este pedido ya está pagado.', ya_pagada: true }, { status: 409 })
+      return responder({ error: 'Este pedido ya está pagado.', ya_pagada: true }, { status: 409 })
     }
     if (orden.estado === 'cancelado') {
-      return json({ error: 'Este pedido fue cancelado.' }, { status: 409 })
+      return responder({ error: 'Este pedido fue cancelado.' }, { status: 409 })
     }
 
     // Solo Mercado Pago genera preferencias acá. Si la orden es por
     // transferencia, no se debe abrir el checkout de MP.
     if (orden.metodo_pago && orden.metodo_pago !== 'mercadopago') {
-      return json(
+      return responder(
         { error: 'Esta orden no se paga por Mercado Pago.' },
         { status: 409 },
       )
@@ -162,11 +163,11 @@ Deno.serve(async (req) => {
 
     if (errorItemsOrden) {
       console.error('Error leyendo orden_items:', errorItemsOrden)
-      return json({ error: 'No pudimos leer los productos del pedido.' }, { status: 500 })
+      return responder({ error: 'No pudimos leer los productos del pedido.' }, { status: 500 })
     }
 
     if (!filasItems || filasItems.length === 0) {
-      return json({ error: 'El pedido no tiene productos.' }, { status: 409 })
+      return responder({ error: 'El pedido no tiene productos.' }, { status: 409 })
     }
 
     // El stock ya fue descontado por `crear-orden` al reservar este pedido.
@@ -189,7 +190,7 @@ Deno.serve(async (req) => {
 
     if (errorReservasPropias) {
       console.error('Error leyendo reservas del pedido:', errorReservasPropias)
-      return json(
+      return responder(
         { error: 'No pudimos verificar la reserva de stock del pedido.' },
         { status: 500 },
       )
@@ -222,7 +223,7 @@ Deno.serve(async (req) => {
     const ids = itemsInput.map((i) => String(i.producto_id ?? '').trim())
 
     if (ids.some((id) => !id)) {
-      return json({ error: 'Hay ítems sin producto_id.' }, { status: 400 })
+      return responder({ error: 'Hay ítems sin producto_id.' }, { status: 400 })
     }
 
     const idsUnicos = [...new Set(ids)]
@@ -234,7 +235,7 @@ Deno.serve(async (req) => {
 
     if (errorProductos) {
       console.error('Error leyendo productos:', errorProductos)
-      return json({ error: 'No se pudieron verificar los productos.' }, { status: 500 })
+      return responder({ error: 'No se pudieron verificar los productos.' }, { status: 500 })
     }
 
     const catalogo = new Map<string, ProductoConTalles>(
@@ -243,7 +244,7 @@ Deno.serve(async (req) => {
 
     const faltantes = idsUnicos.filter((id) => !catalogo.has(id))
     if (faltantes.length > 0) {
-      return json(
+      return responder(
         { error: `Producto inexistente: ${faltantes.join(', ')}.` },
         { status: 409 },
       )
@@ -251,7 +252,7 @@ Deno.serve(async (req) => {
 
     const inactivos = idsUnicos.filter((id) => catalogo.get(id)?.activo === false)
     if (inactivos.length > 0) {
-      return json(
+      return responder(
         { error: 'Uno o más productos del carrito ya no están disponibles.' },
         { status: 409 },
       )
@@ -275,12 +276,12 @@ Deno.serve(async (req) => {
 
       const cantidad = Math.floor(Number(item.cantidad))
       if (!Number.isFinite(cantidad) || cantidad < 1 || cantidad > 99) {
-        return json({ error: 'Cantidad inválida en el carrito.' }, { status: 400 })
+        return responder({ error: 'Cantidad inválida en el carrito.' }, { status: 400 })
       }
 
       const talle = String(item.talle ?? '').trim()
       if (!talle) {
-        return json({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
+        return responder({ error: `Falta elegir el talle de "${producto.nombre}".` }, { status: 400 })
       }
 
       const variacionesTalle = (producto.variaciones_stock ?? []).filter(
@@ -288,7 +289,7 @@ Deno.serve(async (req) => {
       )
 
       if (variacionesTalle.length === 0) {
-        return json(
+        return responder(
           { error: `El talle ${talle} no existe para "${producto.nombre}".` },
           { status: 409 },
         )
@@ -303,7 +304,7 @@ Deno.serve(async (req) => {
       const stockEfectivo = stockEnTabla + stockReservadoPorEstePedido
 
       if (stockEfectivo < cantidad) {
-        return json(
+        return responder(
           {
             error: `Stock insuficiente para "${producto.nombre}" talle ${talle}. Quedan ${Math.max(0, stockEfectivo)}.`,
             code: 'STOCK_INSUFICIENTE',
@@ -352,7 +353,7 @@ Deno.serve(async (req) => {
     const { promociones, error: errorPromociones } = await cargarPromocionesActivas(supabase)
     if (errorPromociones) {
       console.error('Error leyendo promociones:', errorPromociones)
-      return json(
+      return responder(
         { error: 'No pudimos verificar las promociones vigentes. Intentá de nuevo.' },
         { status: 500 },
       )
@@ -368,7 +369,7 @@ Deno.serve(async (req) => {
 
     if (errorConfigTransferencia) {
       console.error('Error leyendo descuento_transferencia:', errorConfigTransferencia)
-      return json(
+      return responder(
         { error: 'No pudimos leer la configuración de la tienda. Intentá de nuevo.' },
         { status: 500 },
       )
@@ -389,7 +390,7 @@ Deno.serve(async (req) => {
     const subtotalPostPromociones = Math.max(0, round2(subtotalReal - descuentoPromociones))
 
     if (Math.abs(Number(orden.descuento_promociones ?? 0) - descuentoPromociones) > 0.01) {
-      return json(
+      return responder(
         { error: 'Las promociones cambiaron. Volvé al carrito e intentá de nuevo.' },
         { status: 409 },
       )
@@ -433,7 +434,7 @@ Deno.serve(async (req) => {
         )
 
         if (activo && umbral > 0 && subtotalConDescuento < umbral) {
-          return json(
+          return responder(
             { error: `El envío gratis se aplica a compras desde $${umbral.toLocaleString('es-AR')}.` },
             { status: 409 },
           )
@@ -455,7 +456,7 @@ Deno.serve(async (req) => {
 
       const resultado = validarCupon((cupon ?? null) as Cupon | null, subtotalPostPromociones)
       if (!resultado.ok) {
-        return json({ error: resultado.motivo ?? 'El cupón no es válido.' }, { status: 409 })
+        return responder({ error: resultado.motivo ?? 'El cupón no es válido.' }, { status: 409 })
       }
 
       descuentoCupon = resultado.descuento
@@ -463,7 +464,7 @@ Deno.serve(async (req) => {
     }
 
     if (Math.abs(Number(orden.descuento_cupon ?? 0) - descuentoCupon) > 0.01) {
-      return json({ error: 'El descuento del cupón no coincide con el pedido.' }, { status: 409 })
+      return responder({ error: 'El descuento del cupón no coincide con el pedido.' }, { status: 409 })
     }
 
     // Descuento por outfit completo: se recalcula contra `outfit_items` y se
@@ -493,7 +494,7 @@ Deno.serve(async (req) => {
     )
 
     if (Math.abs(Number(orden.descuento_outfit ?? 0) - descuentoOutfit) > 0.01) {
-      return json(
+      return responder(
         { error: 'El descuento de outfit cambió. Volvé al carrito e intentá de nuevo.' },
         { status: 409 },
       )
@@ -510,7 +511,7 @@ Deno.serve(async (req) => {
       // Los precios del catálogo pudieron cambiar entre que se armó el carrito
       // y se intentó pagar. Se devuelve el importe real para que el front pueda
       // avisarle al cliente en vez de mostrar un error genérico.
-      return json(
+      return responder(
         {
           error: 'Los precios cambiaron. Revisá el carrito e intentá de nuevo.',
           monto_esperado: totalEsperado,
@@ -526,7 +527,7 @@ Deno.serve(async (req) => {
 
     if (errReserva) {
       console.error('Error asegurando reserva antes de pagar:', errReserva)
-      return json(
+      return responder(
         { error: 'No pudimos reservar el stock para este pedido. Revisá el carrito e intentá de nuevo.' },
         { status: 409 },
       )
@@ -541,7 +542,7 @@ Deno.serve(async (req) => {
 
       if (errReservaCupon) {
         console.error('Error asegurando cupón antes de pagar:', errReservaCupon)
-        return json(
+        return responder(
           { error: 'El cupón ya no está disponible. Volvé al carrito e intentá de nuevo.' },
           { status: 409 },
         )
@@ -638,7 +639,7 @@ Deno.serve(async (req) => {
 
     if (!mpRes.ok) {
       console.error('Mercado Pago error:', mpRes.status, JSON.stringify(mpData))
-      return json(
+      return responder(
         { error: mpData?.message ?? 'No se pudo crear la preferencia de pago.' },
         { status: mpRes.status >= 400 && mpRes.status < 600 ? mpRes.status : 500 },
       )
@@ -646,18 +647,18 @@ Deno.serve(async (req) => {
 
     const initPoint = mpData.init_point ?? mpData.sandbox_init_point
     if (!initPoint) {
-      return json({ error: 'Mercado Pago no devolvió el link de pago.' }, { status: 500 })
+      return responder({ error: 'Mercado Pago no devolvió el link de pago.' }, { status: 500 })
     }
 
     // Guardar la preferencia en la orden para trazabilidad
     await supabase.from('ordenes').update({ mp_preference_id: String(mpData.id) }).eq('id', ordenId)
 
-    return json({
+    return responder({
       preference_id: mpData.id,
       init_point: initPoint,
     })
   } catch (err) {
     console.error('create-preference error:', err)
-    return json({ error: 'Error inesperado al crear la preferencia de pago.' }, { status: 500 })
+    return responder({ error: 'Error inesperado al crear la preferencia de pago.' }, { status: 500 })
   }
 })

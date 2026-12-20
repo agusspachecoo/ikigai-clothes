@@ -1,4 +1,8 @@
-const DEFAULT_PROD_ORIGINS = ['https://ikigai-clothes.vercel.app']
+const DEFAULT_PROD_ORIGINS = [
+  'https://ikigaiclothes.com.ar',
+  'https://www.ikigaiclothes.com.ar',
+  'https://ikigai-clothes.vercel.app',
+]
 
 function parseAllowedOrigins(): string[] {
   const env = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
