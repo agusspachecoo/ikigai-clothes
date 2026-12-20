@@ -4,51 +4,5 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "https://ikigai-clothes.vercel.app/",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "ikigai-store-omega.vercel.app"
-        }
-      ]
-    },
-    {
-      "source": "/",
-      "destination": "https://ikigai-clothes.vercel.app/",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "ikigai-store-pache3.vercel.app"
-        }
-      ]
-    },
-    {
-      "source": "/:path*",
-      "destination": "https://ikigai-clothes.vercel.app/:path*",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "ikigai-store-omega.vercel.app"
-        }
-      ]
-    },
-    {
-      "source": "/:path*",
-      "destination": "https://ikigai-clothes.vercel.app/:path*",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "ikigai-store-pache3.vercel.app"
-        }
-      ]
-    }
   ]
 }

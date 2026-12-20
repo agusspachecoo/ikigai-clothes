@@ -21,41 +21,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let activo = true
     const recuperacionUrl = leerRecuperacionDeUrl()
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!activo) return
+    async function restaurarSesion() {
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (!activo) return
 
-      let sesionActual = data.session
+        let sesionActual = data.session
 
-      // Fallback: si Supabase no procesó el enlace automáticamente, consumimos
-      // el token capturado de la URL (implícito, PKCE o token_hash).
-      if (!sesionActual && recuperacionUrl.esRecuperacion) {
-        if (recuperacionUrl.accessToken && recuperacionUrl.refreshToken) {
-          const { data: datosSesion } = await supabase.auth.setSession({
-            access_token: recuperacionUrl.accessToken,
-            refresh_token: recuperacionUrl.refreshToken,
-          })
-          if (!activo) return
-          sesionActual = datosSesion.session
-        } else if (recuperacionUrl.code) {
-          const { data: datosSesion } = await supabase.auth.exchangeCodeForSession(
-            recuperacionUrl.code,
-          )
-          if (!activo) return
-          sesionActual = datosSesion.session
-        } else if (recuperacionUrl.tokenHash) {
-          const { data: datosSesion } = await supabase.auth.verifyOtp({
-            type: 'recovery',
-            token_hash: recuperacionUrl.tokenHash,
-          })
-          if (!activo) return
-          sesionActual = datosSesion.session
+        // Fallback: si Supabase no procesó el enlace automáticamente, consumimos
+        // el token capturado de la URL (implícito, PKCE o token_hash).
+        if (!sesionActual && recuperacionUrl.esRecuperacion) {
+          if (recuperacionUrl.accessToken && recuperacionUrl.refreshToken) {
+            const { data: datosSesion } = await supabase.auth.setSession({
+              access_token: recuperacionUrl.accessToken,
+              refresh_token: recuperacionUrl.refreshToken,
+            })
+            if (!activo) return
+            sesionActual = datosSesion.session
+          } else if (recuperacionUrl.code) {
+            const { data: datosSesion } = await supabase.auth.exchangeCodeForSession(
+              recuperacionUrl.code,
+            )
+            if (!activo) return
+            sesionActual = datosSesion.session
+          } else if (recuperacionUrl.tokenHash) {
+            const { data: datosSesion } = await supabase.auth.verifyOtp({
+              type: 'recovery',
+              token_hash: recuperacionUrl.tokenHash,
+            })
+            if (!activo) return
+            sesionActual = datosSesion.session
+          }
         }
-      }
 
-      setSession(sesionActual)
-      setUser(sesionActual?.user ?? null)
-      setCargando(false)
-    })
+        setSession(sesionActual)
+        setUser(sesionActual?.user ?? null)
+      } catch (error) {
+        if (!activo) return
+        console.error('AuthContext: no se pudo restaurar la sesión:', error)
+        setSession(null)
+        setUser(null)
+      } finally {
+        if (activo) setCargando(false)
+      }
+    }
+
+    void restaurarSesion()
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!activo) return
@@ -90,25 +101,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const cerrarAuthModal = useCallback(() => setAuthModalAbierto(false), [])
 
   const iniciarSesion = useCallback(async (email: string, password: string): Promise<ResultadoAuth> => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) return { error: traducirError(error.message) }
-    setAuthModalAbierto(false)
-    return { error: null }
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) return { error: traducirError(error.message) }
+      setAuthModalAbierto(false)
+      return { error: null }
+    } catch {
+      return { error: MENSAJE_ERROR_RED }
+    }
   }, [])
 
   const registrar = useCallback(async (email: string, password: string): Promise<ResultadoAuth> => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: window.location.origin },
-    })
-    if (error) return { error: traducirError(error.message) }
-    if (!data.session && data.user) {
-      const sessionAntes = (await supabase.auth.getSession()).data.session
-      if (!sessionAntes) return { error: null, confirmacionPendiente: true }
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.origin },
+      })
+      if (error) return { error: traducirError(error.message) }
+      if (!data.session && data.user) {
+        const sessionAntes = (await supabase.auth.getSession()).data.session
+        if (!sessionAntes) return { error: null, confirmacionPendiente: true }
+      }
+      setAuthModalAbierto(false)
+      return { error: null }
+    } catch {
+      return { error: MENSAJE_ERROR_RED }
     }
-    setAuthModalAbierto(false)
-    return { error: null }
   }, [])
 
   const recuperarPassword = useCallback(async (email: string): Promise<ResultadoAuth> => {
@@ -124,14 +143,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const cambiarPassword = useCallback(async (password: string): Promise<ResultadoAuth> => {
-    const { error } = await supabase.auth.updateUser({ password })
-    if (error) return { error: traducirError(error.message) }
-    setRecuperacionPendiente(false)
-    return { error: null }
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) return { error: traducirError(error.message) }
+      setRecuperacionPendiente(false)
+      return { error: null }
+    } catch {
+      return { error: MENSAJE_ERROR_RED }
+    }
   }, [])
 
   const cerrarSesion = useCallback(async () => {
-    await supabase.auth.signOut()
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) console.error('AuthContext: no se pudo cerrar la sesión:', error.message)
+    } catch (error) {
+      console.error('AuthContext: no se pudo cerrar la sesión:', error)
+    }
   }, [])
 
   const value = useMemo(

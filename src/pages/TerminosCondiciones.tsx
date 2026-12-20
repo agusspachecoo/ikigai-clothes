@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { PaginaInstitucional } from '../components/PaginaInstitucional'
 import { useSeo } from '../hooks/useSeo'
 import { CONTACTO, SHOWROOM } from '../lib/contacto'
@@ -73,9 +74,9 @@ export function TerminosCondiciones() {
         <p>
           Tenés 30 días corridos desde la recepción para solicitar un cambio, siempre que la prenda
           conserve su etiqueta y no haya sido usada. El detalle está en nuestra{' '}
-          <a href="/devoluciones" className="underline">
+          <Link to="/devoluciones" className="underline">
             política de devoluciones
-          </a>
+          </Link>
           .
         </p>
       </section>
@@ -93,12 +94,12 @@ export function TerminosCondiciones() {
         <p>
           Si compraste desde el sitio, podés expresar tu arrepentimiento dentro de los 10 días
           hábiles de la entrega. Más detalle en{' '}
-          <a
-            href="/contacto?arrepentimiento=1"
+          <Link
+            to="/contacto?arrepentimiento=1"
             className="underline"
           >
             nuestra sección de contacto
-          </a>
+          </Link>
           .
         </p>
       </section>

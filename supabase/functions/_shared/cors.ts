@@ -1,7 +1,6 @@
 const DEFAULT_PROD_ORIGINS = [
   'https://ikigaiclothes.com.ar',
   'https://www.ikigaiclothes.com.ar',
-  'https://ikigai-clothes.vercel.app',
 ]
 
 function parseAllowedOrigins(): string[] {
@@ -39,7 +38,7 @@ export function corsHeadersFor(req: Request): Record<string, string> {
   }
 }
 
-export const corsHeaders = corsHeadersFor(new Request('https://ikigai-clothes.vercel.app'))
+export const corsHeaders = corsHeadersFor(new Request('https://ikigaiclothes.com.ar'))
 
 export function json(data: unknown, init: ResponseInit = {}, req?: Request) {
   const { status = 200, headers = {} } = init

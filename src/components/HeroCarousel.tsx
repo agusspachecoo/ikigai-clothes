@@ -78,6 +78,7 @@ function BannerImagen({
         src={IMAGEN_FALLBACK}
         alt={banner.titulo ?? 'Ikigai Clothes'}
         loading={prioridad ? 'eager' : 'lazy'}
+        fetchPriority={prioridad ? 'high' : 'auto'}
         decoding={prioridad ? 'sync' : 'async'}
         onLoad={onReady}
         onError={(e) => {

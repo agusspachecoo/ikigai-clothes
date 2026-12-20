@@ -54,6 +54,8 @@ export function LightboxProducto({
           <img
             src={src}
             alt={`Imagen ampliada de ${producto.nombre}, talle ${talle}`}
+            loading="lazy"
+            decoding="async"
             className="max-h-[70dvh] w-auto max-w-full object-contain"
             onError={() => {
               if (src !== IMAGEN_FALLBACK) setUrlFallida(url)

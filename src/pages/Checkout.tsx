@@ -240,6 +240,7 @@ export function Checkout() {
     const invalido = validarCodigoPostal(cp)
     if (invalido) {
       const timer = window.setTimeout(() => {
+        setCargandoEnvio(false)
         setErrorEnvio(invalido)
         setOpcionesEnvio([])
         setOpcionEnvio(null)
@@ -258,6 +259,10 @@ export function Checkout() {
         const res = await cotizarEnvio(cp, items, subtotalConDescuento)
         if (cancelled || secuencia !== secuenciaCotizacionRef.current) return
         aplicarCotizacion(res, cp)
+      } catch {
+        if (!cancelled && secuencia === secuenciaCotizacionRef.current) {
+          setErrorEnvio('No pudimos calcular el envío. Intentá de nuevo.')
+        }
       } finally {
         if (!cancelled && secuencia === secuenciaCotizacionRef.current) {
           setCargandoEnvio(false)
@@ -272,10 +277,10 @@ export function Checkout() {
   }, [form.codigo_postal, retiro, items, aplicarCotizacion, subtotalConDescuento])
 
   const cpActual = digitosCp(form.codigo_postal)
-  const cotizando = cargandoEnvio && !retiro && cpActual.length >= 4
+  const esEnvioGratisObera = !retiro && cpActual === '3360'
+  const cotizando = cargandoEnvio && !retiro && !esEnvioGratisObera && cpActual.length >= 4
   const opcionesVigentes = opcionesDeCp !== null && opcionesDeCp === cpActual
 
-  const esEnvioGratisObera = !retiro && cpActual === '3360'
   const costoEnvio = esEnvioGratisObera ? 0 : (opcionEnvio?.costo ?? 0)
 
   const etiquetaTransporte = (o: OpcionEnvio | null) =>
@@ -297,9 +302,10 @@ export function Checkout() {
 
   const datosCompletos = Object.keys(errores).length === 0
   const envioResuelto = retiro || esEnvioGratisObera || Boolean(opcionEnvio)
-  const puedePagar = datosCompletos && envioResuelto
+  const puedePagar = datosCompletos && envioResuelto && !cotizando
 
   function actualizar(campo: Campo, valor: string) {
+    if (enviando) return
     let limpio = SOLO_DIGITOS[campo] ? valor.replace(/\D/g, '') : valor
     if (campo === 'codigo_postal') {
       limpio = limpio.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -307,6 +313,8 @@ export function Checkout() {
     setForm((prev) => ({ ...prev, [campo]: limpio }))
     setTocados((prev) => ({ ...prev, [campo]: true }))
     if (campo === 'codigo_postal') {
+      secuenciaCotizacionRef.current += 1
+      setCargandoEnvio(false)
       setOpcionEnvio(null)
       setOpcionesEnvio([])
       setErrorEnvio(null)
@@ -319,6 +327,9 @@ export function Checkout() {
   }
 
   function cambiarRetiro(checked: boolean) {
+    if (enviando) return
+    secuenciaCotizacionRef.current += 1
+    setCargandoEnvio(false)
     if (checked) {
       setOpcionEnvio(OPCION_SHOWROOM)
       setOpcionesEnvio([])
@@ -365,9 +376,14 @@ export function Checkout() {
   }
 
   async function handleCotizarEnvio() {
+    if (enviando || cotizando) return
     const limpio = digitosCp(form.codigo_postal)
     if (limpio === '3360') {
+      secuenciaCotizacionRef.current += 1
+      setCargandoEnvio(false)
       setErrorEnvio(null)
+      setOpcionesEnvio([])
+      setCotizacion(null)
       setOpcionEnvio({
         id_servicio: 'local-obera-gratis',
         correo_id: 'LOCAL',
@@ -401,19 +417,26 @@ export function Checkout() {
 
     setErrorEnvio(null)
 
-    ++secuenciaCotizacionRef.current
+    const secuencia = ++secuenciaCotizacionRef.current
     setCargandoEnvio(true)
     try {
       const res = await cotizarEnvio(limpio, items, subtotalConDescuento)
+      if (secuencia !== secuenciaCotizacionRef.current) return
       aplicarCotizacion(res, limpio)
+    } catch {
+      if (secuencia === secuenciaCotizacionRef.current) {
+        setErrorEnvio('No pudimos calcular el envío. Intentá de nuevo.')
+      }
     } finally {
-      setCargandoEnvio(false)
+      if (secuencia === secuenciaCotizacionRef.current) {
+        setCargandoEnvio(false)
+      }
     }
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (enviando) return
+    if (enviando || cotizando) return
     setErrorMsg(null)
 
     setTocados({
@@ -525,8 +548,15 @@ export function Checkout() {
       // Al cambiar de método de pago o de carrito, intentamos cancelar el
       // pedido anterior para liberar stock, pero no bloqueamos el reintento si
       // esa cancelación falla (por red, orden ya vencida, etc.).
-      await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken, { signal })
+      const cancelacion = await cancelarOrdenPendiente(
+        pendienteActual.ordenId,
+        pendienteActual.ordenToken,
+        { signal },
+      )
       if (!vigente()) return
+      if (!cancelacion.ok) {
+        console.warn('Checkout: no se pudo cancelar el pedido pendiente anterior:', cancelacion.error)
+      }
       limpiarPedidoPendiente()
     }
 
@@ -556,8 +586,18 @@ export function Checkout() {
           error,
         )
       ) {
-        await cancelarOrdenPendiente(pendienteActual.ordenId, pendienteActual.ordenToken, { signal })
+        const cancelacion = await cancelarOrdenPendiente(
+          pendienteActual.ordenId,
+          pendienteActual.ordenToken,
+          { signal },
+        )
         if (!vigente()) return
+        if (!cancelacion.ok) {
+          console.warn(
+            'Checkout: no se pudo cancelar el pedido pendiente anterior:',
+            cancelacion.error,
+          )
+        }
         limpiarPedidoPendiente()
       } else {
         setEnviando(false)
@@ -754,6 +794,7 @@ export function Checkout() {
                 type="button"
                 role="radio"
                 aria-checked={retiro}
+                disabled={enviando}
                 onClick={() => elegirModoEnvio(true)}
                 className={`h-full rounded-xl border-2 p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 ${
                   retiro
@@ -792,6 +833,7 @@ export function Checkout() {
                 type="button"
                 role="radio"
                 aria-checked={!retiro}
+                disabled={enviando}
                 onClick={() => elegirModoEnvio(false)}
                 className={`h-full rounded-xl border-2 p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 ${
                   !retiro
@@ -863,7 +905,7 @@ export function Checkout() {
                   />
                   <button
                     type="button"
-                    disabled={digitosCp(form.codigo_postal).length < 4 || cotizando}
+                    disabled={enviando || digitosCp(form.codigo_postal).length < 4 || cotizando}
                     onClick={handleCotizarEnvio}
                     className="btn btn-outline btn-sm mt-2"
                   >
@@ -901,7 +943,7 @@ export function Checkout() {
                                 setOpcionEnvio(opt)
                                 setErrorMsg(null)
                               }}
-                              disabled={!opt.selectable}
+                              disabled={enviando || !opt.selectable}
                               className={`w-full text-left rounded-xl p-3 border-2 transition-all ${
                                 isSelected
                                   ? 'border-primary bg-primary/5'
@@ -942,7 +984,10 @@ export function Checkout() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
               <MetodoBoton
                 seleccionado={metodoPago === 'mercadopago'}
-                onClick={() => setMetodoPago('mercadopago')}
+                deshabilitado={enviando}
+                onClick={() => {
+                  if (!enviando) setMetodoPago('mercadopago')
+                }}
                 etiqueta="Mercado Pago"
                 descripcion={
                   cuotas_sin_interes > 1
@@ -954,7 +999,10 @@ export function Checkout() {
               />
               <MetodoBoton
                 seleccionado={metodoPago === 'transferencia'}
-                onClick={() => setMetodoPago('transferencia')}
+                deshabilitado={enviando}
+                onClick={() => {
+                  if (!enviando) setMetodoPago('transferencia')
+                }}
                 etiqueta="Transferencia bancaria"
                 descripcion={
                   descuento_transferencia > 0
@@ -1290,6 +1338,7 @@ function Campo({
 
 function MetodoBoton({
   seleccionado,
+  deshabilitado = false,
   onClick,
   etiqueta,
   descripcion,
@@ -1297,6 +1346,7 @@ function MetodoBoton({
   activo,
 }: {
   seleccionado: boolean
+  deshabilitado?: boolean
   onClick: () => void
   etiqueta: string
   descripcion: string
@@ -1306,9 +1356,10 @@ function MetodoBoton({
   return (
     <button
       type="button"
+      disabled={deshabilitado}
       onClick={onClick}
       aria-pressed={seleccionado}
-      className={`relative flex flex-col justify-between p-5 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
+      className={`relative flex flex-col justify-between p-5 rounded-xl border text-left transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
         seleccionado ? `bg-white ring-2 ${activo} shadow-sm` : 'bg-white border-zinc-200 hover:border-zinc-400'
       }`}
     >

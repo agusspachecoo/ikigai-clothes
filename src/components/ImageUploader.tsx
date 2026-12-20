@@ -332,6 +332,10 @@ export function ImageUploader({
               key={`${preview}-${i}`}
               src={preview}
               alt={`Vista previa de la imagen ${i + 1}`}
+              loading="lazy"
+              decoding="async"
+              width={64}
+              height={64}
               className="h-16 w-16 rounded-lg border-2 border-neutral-300 object-cover"
             />
           ))}

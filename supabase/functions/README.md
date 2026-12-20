@@ -81,12 +81,12 @@ El magic link redirige a `/checkout/pending?external_reference=<ordenId>`; el to
    Además de `MERCADOPAGO_ACCESS_TOKEN`, configurá la URL de producción de la tienda:
 
    ```bash
-   supabase secrets set STORE_URL=https://ikigai-clothes.vercel.app
+   supabase secrets set STORE_URL=https://ikigaiclothes.com.ar
    ```
 
-   > `STORE_URL` define la URL de producción de la tienda y también las URLs de retorno de Mercado Pago
-   > (success/failure/pending → apuntan a la raíz `STORE_URL/`, sin subrutas para evitar 404).
-   > Si no está configurada, la función usa las `back_urls` enviadas por el cliente solo si son URLs públicas (nunca `localhost`).
+   > `STORE_URL` define la URL de producción de la tienda y las URLs de retorno de Mercado Pago
+   > (`/checkout/success`, `/checkout/failure` y `/checkout/pending`).
+   > Si no está configurada, la función usa `https://ikigaiclothes.com.ar` como dominio de producción.
 
    > `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta la plataforma de Supabase automáticamente en producción.
 

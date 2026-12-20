@@ -18,22 +18,27 @@ export function AvisoReclamoPedido({ ordenId, email }: Props) {
     setEstado('enviando')
     setError(null)
 
-    const redirectTo = `${window.location.origin}/checkout/pending?external_reference=${encodeURIComponent(ordenId)}`
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: redirectTo,
-        shouldCreateUser: true,
-      },
-    })
+    try {
+      const redirectTo = `${window.location.origin}/checkout/pending?external_reference=${encodeURIComponent(ordenId)}`
+      const { error: err } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: redirectTo,
+          shouldCreateUser: true,
+        },
+      })
 
-    if (err) {
+      if (err) {
+        setEstado('error')
+        setError(err.message || 'No pudimos enviar el link.')
+        return
+      }
+
+      setEstado('enviado')
+    } catch {
       setEstado('error')
-      setError(err.message || 'No pudimos enviar el link.')
-      return
+      setError('No pudimos enviar el link. Revisá tu conexión e intentá de nuevo.')
     }
-
-    setEstado('enviado')
   }
 
   if (estado === 'enviado') {

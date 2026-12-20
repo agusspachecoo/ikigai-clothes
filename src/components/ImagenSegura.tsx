@@ -11,6 +11,8 @@ export function ImagenSegura({
   onError,
   style,
   draggable = false,
+  loading = 'lazy',
+  decoding = 'async',
   ...props
 }: ImagenSeguraProps) {
   const normalizada = obtenerUrlImagen(src ?? null)
@@ -19,6 +21,8 @@ export function ImagenSegura({
 
   return (
     <img
+      decoding={decoding}
+      loading={loading}
       {...props}
       draggable={draggable}
       src={normalizada || undefined}

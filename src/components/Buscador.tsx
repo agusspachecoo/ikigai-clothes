@@ -135,6 +135,8 @@ export function Buscador({ className = '', placeholder = 'Buscar prendas...', on
                       aria-hidden="true"
                       loading="lazy"
                       decoding="async"
+                      width={40}
+                      height={48}
                       className="h-full w-full object-cover scale-110 blur-[3px]"
                       onError={(e) => {
                         ;(e.currentTarget as HTMLElement).style.display = 'none'

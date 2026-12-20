@@ -424,16 +424,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const ids = [...new Set(itemsRef.current.map((i) => String(i.producto_id)))].filter(Boolean)
     if (ids.length === 0) return { cambios: [], error: null }
 
-    const { data, error } = await supabase
-      .from('productos')
-      .select('id, nombre, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
-      .in('id', ids)
+    const errorConsulta = 'No pudimos verificar el stock actualizado. Intentá de nuevo.'
+    let data: unknown[]
+    try {
+      const { data: filas, error } = await supabase
+        .from('productos')
+        .select('id, nombre, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
+        .in('id', ids)
 
-    if (error) {
-      return {
-        cambios: [],
-        error: 'No pudimos verificar el stock actualizado. Intentá de nuevo.',
-      }
+      if (error) return { cambios: [], error: errorConsulta }
+      data = (filas ?? []) as unknown[]
+    } catch {
+      return { cambios: [], error: errorConsulta }
     }
 
     type ProductoCarrito = {
@@ -446,7 +448,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     const catalogo = new Map<string, ProductoCarrito>(
-      ((data ?? []) as ProductoCarrito[]).map((p) => [String(p.id), p]),
+      (data as ProductoCarrito[]).map((p) => [String(p.id), p]),
     )
     const idsConsultados = new Set(ids)
     const cambios: string[] = []

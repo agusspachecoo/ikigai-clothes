@@ -539,6 +539,8 @@ function PedidoDetalle({
                 <img
                   src={srcComprobante}
                   alt="Comprobante de pago"
+                  loading="lazy"
+                  decoding="async"
                   className="max-w-full max-h-[70vh] mx-auto rounded-lg object-contain"
                   onError={() => setFalloComprobante(true)}
                 />

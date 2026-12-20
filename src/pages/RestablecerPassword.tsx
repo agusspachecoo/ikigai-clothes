@@ -38,8 +38,12 @@ export function RestablecerPassword() {
     }
 
     setGuardando(true)
-    const res = await cambiarPassword(password)
-    setGuardando(false)
+    let res: { error: string | null }
+    try {
+      res = await cambiarPassword(password)
+    } finally {
+      setGuardando(false)
+    }
 
     if (res.error) {
       setError(res.error)

@@ -40,20 +40,28 @@ export async function cotizarEnvio(
     return error('El carrito está vacío.')
   }
 
-  const { data, error: errFuncion } = await supabase.functions.invoke('cotizar-envio', {
-    body: {
-      codigo_postal: cp,
-      items: items.map((i) => ({
-        producto_id: i.producto_id,
-        talle: i.talle,
-        cantidad: i.cantidad,
-      })),
-      subtotal:
-        typeof subtotal === 'number'
-          ? subtotal
-          : items.reduce((n, i) => n + i.precio_unitario * i.cantidad, 0),
-    },
-  })
+  let data: unknown
+  let errFuncion: { message: string; context?: Response } | null
+  try {
+    const respuesta = await supabase.functions.invoke('cotizar-envio', {
+      body: {
+        codigo_postal: cp,
+        items: items.map((i) => ({
+          producto_id: i.producto_id,
+          talle: i.talle,
+          cantidad: i.cantidad,
+        })),
+        subtotal:
+          typeof subtotal === 'number'
+            ? subtotal
+            : items.reduce((n, i) => n + i.precio_unitario * i.cantidad, 0),
+      },
+    })
+    data = respuesta.data
+    errFuncion = respuesta.error
+  } catch {
+    return error('No pudimos cotizar el envío. Revisá tu conexión e intentá de nuevo.')
+  }
 
   if (errFuncion) {
     return error(await leerError(errFuncion, 'No pudimos cotizar el envío.'))

@@ -7,8 +7,8 @@ import {
 
 describe('urlRestablecerPassword', () => {
   it('usa el path de restablecimiento sobre el origin actual', () => {
-    expect(urlRestablecerPassword('https://ikigai-clothes.vercel.app')).toBe(
-      `https://ikigai-clothes.vercel.app${RESET_PASSWORD_PATH}`,
+    expect(urlRestablecerPassword('https://ikigaiclothes.com.ar')).toBe(
+      `https://ikigaiclothes.com.ar${RESET_PASSWORD_PATH}`,
     )
   })
 
@@ -22,7 +22,7 @@ describe('urlRestablecerPassword', () => {
 describe('leerRecuperacionDeUrl', () => {
   it('captura los tokens del flujo implícito desde el hash', () => {
     const datos = leerRecuperacionDeUrl(
-      'https://ikigai-clothes.vercel.app/#access_token=token-abc&refresh_token=refresh-abc&type=recovery',
+      'https://ikigaiclothes.com.ar/#access_token=token-abc&refresh_token=refresh-abc&type=recovery',
     )
 
     expect(datos).toMatchObject({
@@ -35,7 +35,7 @@ describe('leerRecuperacionDeUrl', () => {
   it('detecta el flujo PKCE por code en la ruta de restablecimiento', () => {
     expect(
       leerRecuperacionDeUrl(
-        'https://ikigai-clothes.vercel.app/restablecer-password?code=code-abc',
+        'https://ikigaiclothes.com.ar/restablecer-password?code=code-abc',
       ),
     ).toMatchObject({
       esRecuperacion: true,
@@ -46,7 +46,7 @@ describe('leerRecuperacionDeUrl', () => {
   it('detecta token_hash y tipo recovery en query', () => {
     expect(
       leerRecuperacionDeUrl(
-        'https://ikigai-clothes.vercel.app/restablecer-password?token_hash=hash-abc&type=recovery',
+        'https://ikigaiclothes.com.ar/restablecer-password?token_hash=hash-abc&type=recovery',
       ),
     ).toMatchObject({
       esRecuperacion: true,
@@ -56,7 +56,7 @@ describe('leerRecuperacionDeUrl', () => {
 
   it('no confunde un code de otro flujo en una ruta distinta', () => {
     expect(
-      leerRecuperacionDeUrl('https://ikigai-clothes.vercel.app/?code=code-abc'),
+      leerRecuperacionDeUrl('https://ikigaiclothes.com.ar/?code=code-abc'),
     ).toMatchObject({
       esRecuperacion: false,
       code: 'code-abc',

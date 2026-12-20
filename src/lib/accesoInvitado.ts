@@ -23,36 +23,44 @@ export async function consultarPedidoInvitado(
   ordenId: string,
   ordenToken?: string | null,
 ): Promise<{ pedido: ResumenPedido | null; error: string | null }> {
-  const { data, error } = await supabase.functions.invoke('acceso-invitado', {
-    body: {
-      action: 'consultar',
-      ordenId,
-      ordenToken: ordenToken || undefined,
-    },
-  })
+  try {
+    const { data, error } = await supabase.functions.invoke('acceso-invitado', {
+      body: {
+        action: 'consultar',
+        ordenId,
+        ordenToken: ordenToken || undefined,
+      },
+    })
 
-  if (error) return { pedido: null, error: await leerError(error) }
+    if (error) return { pedido: null, error: await leerError(error) }
 
-  const respuesta = (data ?? {}) as RespuestaConsultar
-  if (!respuesta.orden) {
-    return { pedido: null, error: respuesta.error ?? 'No pudimos consultar el pedido.' }
-  }
+    const respuesta = (data ?? {}) as RespuestaConsultar
+    if (!respuesta.orden) {
+      return { pedido: null, error: respuesta.error ?? 'No pudimos consultar el pedido.' }
+    }
 
-  return {
-    pedido: { ...respuesta.orden, ordenToken: ordenToken ?? null },
-    error: null,
+    return {
+      pedido: { ...respuesta.orden, ordenToken: ordenToken ?? null },
+      error: null,
+    }
+  } catch {
+    return { pedido: null, error: 'No pudimos consultar el pedido. Revisá tu conexión.' }
   }
 }
 
 export async function reclamarPedidoInvitado(
   ordenId: string,
 ): Promise<{ ok: boolean; error: string | null }> {
-  const { data, error } = await supabase.functions.invoke('acceso-invitado', {
-    body: { action: 'reclamar', ordenId },
-  })
+  try {
+    const { data, error } = await supabase.functions.invoke('acceso-invitado', {
+      body: { action: 'reclamar', ordenId },
+    })
 
-  if (error) return { ok: false, error: await leerError(error) }
+    if (error) return { ok: false, error: await leerError(error) }
 
-  const respuesta = (data ?? {}) as { ok?: boolean; error?: string }
-  return { ok: respuesta.ok === true, error: respuesta.error ?? null }
+    const respuesta = (data ?? {}) as { ok?: boolean; error?: string }
+    return { ok: respuesta.ok === true, error: respuesta.error ?? null }
+  } catch {
+    return { ok: false, error: 'No pudimos guardar el pedido en tu cuenta.' }
+  }
 }

@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path'
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const SITE_URL = (
-  process.env.VITE_SITE_URL ?? 'https://ikigai-clothes.vercel.app'
+  process.env.VITE_SITE_URL ?? 'https://ikigaiclothes.com.ar'
 ).replace(/\/+$/, '')
 
 // Rutas públicas: mantener sincronizado con RUTAS_PUBLICAS en src/lib/seo.ts.

@@ -74,54 +74,61 @@ export async function crearOrden(
   datos: DatosOrden,
   opciones?: { signal?: AbortSignal },
 ): Promise<({ ordenId: string } & Partial<ResumenOrden>) & ErrorCrearOrden> {
-  const { data: sesion } = await supabase.auth.getSession()
-  const token = sesion.session?.access_token
+  try {
+    const { data: sesion } = await supabase.auth.getSession()
+    const token = sesion.session?.access_token
 
-  const { data, error } = await supabase.functions.invoke('crear-orden', {
-    body: {
-      cliente_nombre: datos.cliente_nombre,
-      cliente_email: datos.cliente_email,
-      cliente_telefono: datos.cliente_telefono,
-      cliente_dni: datos.cliente_dni,
-      direccion: datos.direccion,
-      codigo_postal: datos.codigo_postal,
-      metodo_pago: datos.metodo_pago,
-      costo_envio: datos.costo_envio,
-      cupon_codigo: datos.cupon_codigo ?? null,
-      envio: datos.envio,
-      items: datos.items.map((i) => ({
-        producto_id: i.producto_id,
-        talle: i.talle,
-        cantidad: i.cantidad,
-        precio_unitario: i.precio_unitario,
-      })),
-    },
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    ...(opciones?.signal ? { signal: opciones.signal } : {}),
-  })
+    const { data, error } = await supabase.functions.invoke('crear-orden', {
+      body: {
+        cliente_nombre: datos.cliente_nombre,
+        cliente_email: datos.cliente_email,
+        cliente_telefono: datos.cliente_telefono,
+        cliente_dni: datos.cliente_dni,
+        direccion: datos.direccion,
+        codigo_postal: datos.codigo_postal,
+        metodo_pago: datos.metodo_pago,
+        costo_envio: datos.costo_envio,
+        cupon_codigo: datos.cupon_codigo ?? null,
+        envio: datos.envio,
+        items: datos.items.map((i) => ({
+          producto_id: i.producto_id,
+          talle: i.talle,
+          cantidad: i.cantidad,
+          precio_unitario: i.precio_unitario,
+        })),
+      },
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      ...(opciones?.signal ? { signal: opciones.signal } : {}),
+    })
 
-  if (error) {
-    return { ordenId: '', ...(await leerError(error)) }
-  }
+    if (error) {
+      return { ordenId: '', ...(await leerError(error)) }
+    }
 
-  const respuesta = data as (Partial<ResumenOrden> & ErrorCrearOrden & { ordenId?: string }) | null
-  if (!respuesta?.ordenId) {
-    return { ordenId: '', error: respuesta?.error ?? 'No pudimos crear el pedido.' }
-  }
+    const respuesta = data as (Partial<ResumenOrden> & ErrorCrearOrden & { ordenId?: string }) | null
+    if (!respuesta?.ordenId) {
+      return { ordenId: '', error: respuesta?.error ?? 'No pudimos crear el pedido.' }
+    }
 
-  return {
-    ordenId: respuesta.ordenId,
-    monto_total: respuesta.monto_total,
-    subtotal: respuesta.subtotal,
-    descuento_transferencia: respuesta.descuento_transferencia,
-    descuento_cupon: respuesta.descuento_cupon,
-    descuento_promociones: respuesta.descuento_promociones ?? 0,
-    promociones_aplicadas: respuesta.promociones_aplicadas ?? [],
-    descuento_outfit: respuesta.descuento_outfit,
-    costo_envio: respuesta.costo_envio,
-    envio_gratis: respuesta.envio_gratis,
-    guestToken: respuesta.guestToken ?? null,
-    guestTokenExpira: respuesta.guestTokenExpira ?? null,
+    return {
+      ordenId: respuesta.ordenId,
+      monto_total: respuesta.monto_total,
+      subtotal: respuesta.subtotal,
+      descuento_transferencia: respuesta.descuento_transferencia,
+      descuento_cupon: respuesta.descuento_cupon,
+      descuento_promociones: respuesta.descuento_promociones ?? 0,
+      promociones_aplicadas: respuesta.promociones_aplicadas ?? [],
+      descuento_outfit: respuesta.descuento_outfit,
+      costo_envio: respuesta.costo_envio,
+      envio_gratis: respuesta.envio_gratis,
+      guestToken: respuesta.guestToken ?? null,
+      guestTokenExpira: respuesta.guestTokenExpira ?? null,
+    }
+  } catch {
+    return {
+      ordenId: '',
+      error: 'No pudimos crear el pedido. Revisá tu conexión e intentá de nuevo.',
+    }
   }
 }
 
