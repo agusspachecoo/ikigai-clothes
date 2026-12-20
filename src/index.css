@@ -50,6 +50,10 @@
 
 @utility scroll-touch {
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pinch-zoom;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  scroll-behavior: auto;
 }
 
 @utility no-scrollbar {

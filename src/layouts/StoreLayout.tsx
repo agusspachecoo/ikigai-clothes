@@ -41,11 +41,11 @@ export function StoreLayout() {
   const esAdmin = location.pathname.startsWith('/admin')
 
   return (
-    <div className="min-h-screen bg-base-200 flex flex-col">
+    <div className="min-h-screen bg-base-200 flex flex-col overflow-x-clip">
       <ScrollReveal />
       <Header />
 
-      <main className="flex-1 pb-14 lg:pb-0">
+      <main className="flex-1 overflow-x-clip pb-14 lg:pb-0">
         <Outlet />
       </main>
 

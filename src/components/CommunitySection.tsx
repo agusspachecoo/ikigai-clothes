@@ -189,7 +189,7 @@ export function CommunitySection() {
 
           <div
             ref={carouselRef}
-            className="flex gap-3 overflow-x-auto snap-x snap-proximity pb-3 scrollbar-thin-ikigai touch-pan-y overscroll-x-contain scroll-touch"
+            className="flex gap-3 overflow-x-auto snap-x snap-proximity pb-3 scrollbar-thin-ikigai scroll-touch"
           >
             {fotos.map((foto, i) => (
               <div

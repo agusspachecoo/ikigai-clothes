@@ -47,7 +47,7 @@ function TarjetaBloqueada({ imagen, revelado }: { imagen: string | null; revelad
               Ya disponible
             </span>
           ) : (
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white">
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
               </svg>
@@ -168,7 +168,7 @@ export function DropSection({ vista, onRevelar }: Props) {
             role="list"
             aria-label={`Productos destacados del drop ${drop.titulo}`}
             tabIndex={0}
-            className="no-scrollbar flex max-w-full snap-x snap-proximity gap-3 overflow-x-auto pb-2 touch-pan-y overscroll-x-contain scroll-touch sm:gap-4"
+            className="no-scrollbar flex max-w-full snap-x snap-proximity gap-3 overflow-x-auto pb-2 scroll-touch sm:gap-4"
           >
             {tarjetas.map((tarjeta) => (
               <div key={tarjeta.key} role="listitem" className={ITEM_CLS}>

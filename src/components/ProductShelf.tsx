@@ -96,7 +96,7 @@ export function ProductShelf({
 
           <div
             ref={pistaRef}
-            className="no-scrollbar flex gap-3 md:gap-4 overflow-x-auto snap-x snap-proximity pb-2 px-3 sm:px-5 touch-pan-y overscroll-x-contain scroll-touch"
+            className="no-scrollbar flex gap-3 md:gap-4 overflow-x-auto snap-x snap-proximity pb-2 px-3 sm:px-5 scroll-touch"
           >
             {ordenados.map((p) => (
               <div key={p.id} data-carousel-item className={ITEM_CLS}>
