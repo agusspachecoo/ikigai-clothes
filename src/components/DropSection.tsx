@@ -173,7 +173,7 @@ export function DropSection({ vista, onRevelar }: Props) {
             role="list"
             aria-label={`Productos destacados del drop ${drop.titulo}`}
             tabIndex={0}
-            className="no-scrollbar flex max-w-full gap-3 overflow-x-auto overflow-y-visible pb-2 scroll-touch sm:gap-4"
+            className="no-scrollbar flex max-w-full gap-3 overflow-x-auto overflow-y-clip pb-2 scroll-touch sm:gap-4"
           >
             {tarjetas.map((tarjeta) => (
               <div key={tarjeta.key} role="listitem" className={ITEM_CLS}>

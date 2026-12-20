@@ -151,7 +151,7 @@ export function OutfitCarousel({ outfits }: Props) {
               <div
                 ref={trackRef}
                 onScroll={manejarScroll}
-                className="flex gap-4 md:gap-6 overflow-x-auto overflow-y-visible scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 scroll-touch"
+                className="flex gap-4 md:gap-6 overflow-x-auto overflow-y-clip scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 scroll-touch"
               >
                 {outfits.map((o) => (
                   <div key={o.id} className="shrink-0 w-full md:w-[calc(25%_-_1rem)]">
