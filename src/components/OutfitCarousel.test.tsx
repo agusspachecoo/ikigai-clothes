@@ -59,7 +59,7 @@ describe('OutfitCarousel', () => {
 
   it('marca la ultima pagina como activa al llegar al final del carrusel', () => {
     const { container } = renderCarousel([1, 2, 3, 4, 5].map(outfit))
-    const track = container.querySelector('[class*="snap-x"]') as HTMLDivElement
+    const track = container.querySelector('[class*="overflow-x-auto"]') as HTMLDivElement
     const slides = Array.from(track.children) as HTMLElement[]
 
     slides.forEach((slide, indice) => {

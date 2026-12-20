@@ -86,6 +86,7 @@ export function ProductCard({
       <Link
         to={`/producto/${producto.id}`}
         aria-label={`Ver ${producto.nombre}`}
+        draggable={false}
         className="flex grow flex-col"
       >
         <figure className="w-full aspect-[3/4] relative bg-neutral-100 m-0 p-0 overflow-hidden shrink-0">

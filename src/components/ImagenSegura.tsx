@@ -10,6 +10,7 @@ export function ImagenSegura({
   srcSet,
   onError,
   style,
+  draggable = false,
   ...props
 }: ImagenSeguraProps) {
   const normalizada = obtenerUrlImagen(src ?? null)
@@ -19,6 +20,7 @@ export function ImagenSegura({
   return (
     <img
       {...props}
+      draggable={draggable}
       src={normalizada || undefined}
       srcSet={oculta ? undefined : srcSet}
       style={oculta ? { ...style, display: 'none' } : style}

@@ -10,7 +10,7 @@ import type { DropVista } from '../hooks/useDropsDestacados'
 
 // Ancho de cada tarjeta: ~2 en mobile, ~3 en tablet y 5 visibles en desktop.
 const ITEM_CLS =
-  'shrink-0 snap-start w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
+  'shrink-0 w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
 
 function BloqueTiempo({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   return (
@@ -63,7 +63,12 @@ function TarjetaBloqueada({ imagen, revelado }: { imagen: string | null; revelad
   )
 
   return revelado ? (
-    <Link to="/catalogo" aria-label="Ver los productos ya disponibles" className="block">
+    <Link
+      to="/catalogo"
+      aria-label="Ver los productos ya disponibles"
+      draggable={false}
+      className="block"
+    >
       {contenido}
     </Link>
   ) : (
@@ -168,7 +173,7 @@ export function DropSection({ vista, onRevelar }: Props) {
             role="list"
             aria-label={`Productos destacados del drop ${drop.titulo}`}
             tabIndex={0}
-            className="no-scrollbar flex max-w-full snap-x snap-proximity gap-3 overflow-x-auto pb-2 scroll-touch sm:gap-4"
+            className="no-scrollbar flex max-w-full gap-3 overflow-x-auto overflow-y-visible pb-2 scroll-touch sm:gap-4"
           >
             {tarjetas.map((tarjeta) => (
               <div key={tarjeta.key} role="listitem" className={ITEM_CLS}>

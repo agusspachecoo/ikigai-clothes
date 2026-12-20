@@ -189,12 +189,12 @@ export function CommunitySection() {
 
           <div
             ref={carouselRef}
-            className="flex gap-3 overflow-x-auto snap-x snap-proximity pb-3 scrollbar-thin-ikigai scroll-touch"
+            className="flex gap-3 overflow-x-auto overflow-y-visible pb-3 scrollbar-thin-ikigai scroll-touch"
           >
             {fotos.map((foto, i) => (
               <div
                 key={foto.id}
-                className="snap-center shrink-0 w-40 md:w-44 aspect-[9/16] rounded-sm overflow-hidden bg-base-200 border border-base-300/60 relative group"
+                className="shrink-0 w-40 md:w-44 aspect-[9/16] rounded-sm overflow-hidden bg-base-200 border border-base-300/60 relative group"
               >
                 <button
                   type="button"

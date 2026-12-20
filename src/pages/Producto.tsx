@@ -547,7 +547,7 @@ export function Producto() {
           </div>
 
           {producto.imagenes.length > 1 && (
-            <div className="flex md:hidden gap-2 mt-3 overflow-x-auto pb-1 scroll-touch" id="miniaturas-horizontal">
+            <div className="flex md:hidden gap-2 mt-3 overflow-x-auto overflow-y-visible pb-1 scroll-touch" id="miniaturas-horizontal">
               {(() => {
                 const total = producto.imagenes.length
                 const maxVisibles = 5

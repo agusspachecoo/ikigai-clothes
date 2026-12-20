@@ -20,7 +20,7 @@ interface Props {
 // en desktop (descontando los 4 gaps de 1rem = 0.8rem por tarjeta). El carrusel
 // ocupa todo el ancho de la pantalla.
 const ITEM_CLS =
-  'shrink-0 snap-start w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
+  'shrink-0 w-[46%] sm:w-[31%] md:w-[23%] lg:w-[calc(20%_-_0.8rem)]'
 
 export function ProductShelf({
   titulo,
@@ -96,7 +96,7 @@ export function ProductShelf({
 
           <div
             ref={pistaRef}
-            className="no-scrollbar flex gap-3 md:gap-4 overflow-x-auto snap-x snap-proximity pb-2 px-3 sm:px-5 scroll-touch"
+            className="no-scrollbar flex gap-3 md:gap-4 overflow-x-auto overflow-y-visible pb-2 px-3 sm:px-5 scroll-touch"
           >
             {ordenados.map((p) => (
               <div key={p.id} data-carousel-item className={ITEM_CLS}>

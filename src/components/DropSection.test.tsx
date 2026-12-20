@@ -31,11 +31,11 @@ function renderSeccion(dropVista: DropVista) {
 }
 
 describe('DropSection', () => {
-  it('muestra los productos en una fila deslizable con snap', () => {
+  it('muestra los productos en una fila deslizable horizontalmente', () => {
     const { container } = renderSeccion(vista())
 
     const track = container.querySelector('[role="list"]')
-    expect(track).toHaveClass('flex', 'overflow-x-auto', 'snap-x', 'snap-proximity')
+    expect(track).toHaveClass('flex', 'overflow-x-auto', 'overflow-y-visible')
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 

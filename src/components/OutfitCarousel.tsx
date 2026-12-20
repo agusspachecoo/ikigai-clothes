@@ -36,6 +36,7 @@ function OutfitCardImagen({ outfit }: { outfit: OutfitConItems }) {
         className="w-full h-full object-cover object-[center_20%]"
         loading="lazy"
         decoding="async"
+        draggable={false}
         width={280}
         height={498}
       />
@@ -49,6 +50,7 @@ function OutfitCardImagen({ outfit }: { outfit: OutfitConItems }) {
       className="w-full h-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover:scale-105"
       loading="lazy"
       decoding="async"
+      draggable={false}
       width={280}
       height={498}
       onError={() => {
@@ -149,10 +151,10 @@ export function OutfitCarousel({ outfits }: Props) {
               <div
                 ref={trackRef}
                 onScroll={manejarScroll}
-                className="flex gap-4 md:gap-6 overflow-x-auto flex snap-x snap-proximity scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 scroll-touch"
+                className="flex gap-4 md:gap-6 overflow-x-auto overflow-y-visible scrollbar-none pb-2 -mx-3 px-3 sm:-mx-5 sm:px-5 scroll-touch"
               >
                 {outfits.map((o) => (
-                  <div key={o.id} className="snap-start shrink-0 w-full md:w-[calc(25%_-_1rem)]">
+                  <div key={o.id} className="shrink-0 w-full md:w-[calc(25%_-_1rem)]">
                     <button
                       onClick={() => setOutfitSeleccionado(o)}
                       aria-label={`Ver detalle del look ${o.nombre}`}

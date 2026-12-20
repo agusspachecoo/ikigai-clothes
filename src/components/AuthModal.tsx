@@ -146,7 +146,7 @@ export function AuthModal() {
       aria-modal="true"
       onClose={cerrarAuthModal}
     >
-      <div className="modal-box max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-x-hidden overflow-y-auto rounded-3xl border border-line/60 bg-base-100 p-0 shadow-2xl">
+      <div className="modal-box max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-x-clip overflow-y-auto rounded-3xl border border-line/60 bg-base-100 p-0 shadow-2xl">
         <div className="flex items-start justify-between gap-4 px-5 pb-5 pt-6 sm:px-8 sm:pb-6 sm:pt-7">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-base-content/35">
