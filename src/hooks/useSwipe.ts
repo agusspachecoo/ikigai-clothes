@@ -69,7 +69,14 @@ export function useSwipe({
       const dy = touch.clientY - inicio.current.y
 
       if (!horizontal.current) {
-        if (Math.abs(dy) > maxVertical && Math.abs(dy) > Math.abs(dx)) {
+        // Gesto vertical: se abandona el swipe para no interferir con el scroll
+        // de la página. Nunca se llama preventDefault, así el navegador sigue
+        // scrolleando en vertical.
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 6) {
+          limpiar()
+          return
+        }
+        if (Math.abs(dy) > maxVertical) {
           limpiar()
           return
         }

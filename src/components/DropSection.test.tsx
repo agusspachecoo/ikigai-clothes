@@ -35,7 +35,7 @@ describe('DropSection', () => {
     const { container } = renderSeccion(vista())
 
     const track = container.querySelector('[role="list"]')
-    expect(track).toHaveClass('flex', 'overflow-x-auto', 'snap-x', 'snap-mandatory')
+    expect(track).toHaveClass('flex', 'overflow-x-auto', 'snap-x', 'snap-proximity')
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 

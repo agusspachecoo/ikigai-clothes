@@ -48,6 +48,10 @@
   animation: ikigai-image-in 0.28s ease-out both;
 }
 
+@utility scroll-touch {
+  -webkit-overflow-scrolling: touch;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

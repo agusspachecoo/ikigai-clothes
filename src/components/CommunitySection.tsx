@@ -189,7 +189,7 @@ export function CommunitySection() {
 
           <div
             ref={carouselRef}
-            className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-3 scrollbar-thin-ikigai touch-pan-x overscroll-x-contain"
+            className="flex gap-3 overflow-x-auto snap-x snap-proximity pb-3 scrollbar-thin-ikigai touch-pan-y overscroll-x-contain scroll-touch"
           >
             {fotos.map((foto, i) => (
               <div
@@ -210,7 +210,7 @@ export function CommunitySection() {
                         : `Look de la comunidad de ${foto.autor}`
                     }
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    loading="eager"
+                    loading="lazy"
                     decoding="async"
                   />
                   <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
