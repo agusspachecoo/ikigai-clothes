@@ -41,6 +41,16 @@ function round2(valor: number): number {
 /**
  * Único cálculo de totales del carrito/checkout para un método de pago.
  * Debe coincidir con `crear-orden` y `create-preference` en Supabase.
+ *
+ * Orden de operaciones (igual en cliente y servidor):
+ *   1. Subtotal de productos (precio unitario × cantidad).
+ *   2. Promociones automáticas (packs/combos) → `subtotalPostPromociones`.
+ *   3. Cupón y descuento por transferencia se calculan ambos sobre
+ *      `subtotalPostPromociones` (no en cascada; el cupón no usa el subtotal
+ *      ya rebajado por transferencia). El envío nunca entra en la base.
+ *   4. Outfit completo: 5% sobre las unidades no consumidas por promociones.
+ *   5. Total de productos = subtotalPostPromociones − cupón − transferencia − outfit.
+ *      El costo de envío se suma (o no) después, fuera de este helper.
  */
 export function calcularTotalesCarrito({
   items,

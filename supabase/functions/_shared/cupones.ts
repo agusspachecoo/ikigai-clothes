@@ -31,23 +31,29 @@ export function motivoRechazo(c: Cupon, subtotal: number, ahora = HOY()): string
   if (c.fecha_inicio && new Date(c.fecha_inicio) > ahora)
     return 'El cupón todavía no está disponible.'
   if (c.fecha_fin && new Date(c.fecha_fin) < ahora) return 'El cupón venció.'
-  if (c.usos_max !== null && c.usos >= c.usos_max) return 'El cupón llegó a su límite de usos.'
+  if (c.usos_max != null && c.usos >= c.usos_max) return 'El cupón llegó a su límite de usos.'
   if (subtotal < Number(c.minimo_compra))
     return `El cupón aplica desde $${Number(c.minimo_compra).toLocaleString('es-AR')}.`
   return ''
 }
 
-/** Descuento en pesos para un cupón sobre un subtotal dado. */
+/**
+ * Descuento en pesos para un cupón sobre un subtotal dado.
+ * Espejo 1:1 de `src/lib/cupones.ts::calcularDescuentoCupon`.
+ *
+ * La base es el subtotal de productos con promociones automáticas ya
+ * descontadas (`subtotalPostPromociones`), siempre sin envío. El cupón y el
+ * descuento por transferencia se calculan sobre esa misma base, no en cascada.
+ * `valor` en porcentaje está en puntos porcentuales (20 = 20%, no 0.20).
+ */
 export function calcularDescuento(c: Cupon, subtotal: number): number {
   const base = Number(subtotal) || 0
   if (base <= 0) return 0
 
-  let descuento =
-    c.tipo === 'porcentaje'
-      ? (base * Number(c.valor)) / 100
-      : Number(c.valor)
+  const valor = Number(c.valor) || 0
+  let descuento = c.tipo === 'porcentaje' ? (base * valor) / 100 : valor
 
-  if (c.descuento_maximo !== null) {
+  if (c.descuento_maximo != null) {
     descuento = Math.min(descuento, Number(c.descuento_maximo))
   }
 

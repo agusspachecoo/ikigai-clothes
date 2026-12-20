@@ -9,7 +9,7 @@ import {
   type ResultadoValidacion,
 } from './cart'
 import { supabase } from '../lib/supabase'
-import type { CuponAplicado } from '../lib/cupones'
+import { esCuponAplicado, type CuponAplicado } from '../lib/cupones'
 import type { OutfitComposicion } from '../lib/outfits'
 import { claveVariante, detectarColisiones, idsOutfitsARemover, type Colision } from '../lib/conflictos'
 import type { Promocion } from '../lib/promociones'
@@ -91,7 +91,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cupon, setCupon] = useState<CuponAplicado | null>(() => {
     try {
       const raw = localStorage.getItem(CUPON_STORAGE_KEY)
-      return raw ? (JSON.parse(raw) as CuponAplicado) : null
+      if (!raw) return null
+      const guardado: unknown = JSON.parse(raw)
+      // Descarta cupones viejos con solo `descuentoFijo`: no se pueden
+      // recalcular si cambia el carrito y el backend usa tipo/valor.
+      return esCuponAplicado(guardado) ? guardado : null
     } catch {
       return null
     }

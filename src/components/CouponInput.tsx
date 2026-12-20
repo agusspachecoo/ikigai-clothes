@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { useCart } from '../context/cart'
 import { aplicarCupon as validarCupon } from '../lib/cupones'
 
@@ -6,34 +6,47 @@ import { aplicarCupon as validarCupon } from '../lib/cupones'
 export function CouponInput({
   className = '',
   variant = 'default',
+  subtotal,
 }: {
   className?: string
   variant?: 'default' | 'checkout'
+  /** Base de productos con promociones ya descontadas; nunca incluye envío. */
+  subtotal?: number
 }) {
-  const { cupon, total, aplicarCupon, quitarCupon } = useCart()
+  const { cupon, total, totalesTarjeta, aplicarCupon, quitarCupon } = useCart()
   const [codigo, setCodigo] = useState('')
   const [estado, setEstado] = useState<'idle' | 'cargando' | 'error'>('idle')
   const [mensaje, setMensaje] = useState('')
   const esCheckout = variant === 'checkout'
+  const base = subtotal ?? totalesTarjeta.subtotalPostPromociones ?? total
 
-  async function enviar(e: React.FormEvent) {
-    e.preventDefault()
+  async function enviar() {
     const limpio = codigo.trim().toUpperCase()
-    if (!limpio) return
+    if (!limpio || estado === 'cargando') return
 
     setEstado('cargando')
     setMensaje('')
-    const resultado = await validarCupon(limpio, total)
-
-    if (!resultado.ok) {
+    try {
+      const resultado = await validarCupon(limpio, base)
+      if (!resultado.ok) {
+        setEstado('error')
+        setMensaje(resultado.motivo)
+        return
+      }
+      aplicarCupon(resultado.cupon)
+      setCodigo('')
+      setEstado('idle')
+    } catch {
       setEstado('error')
-      setMensaje(resultado.motivo)
-      return
+      setMensaje('No pudimos validar el cupón. Probá de nuevo.')
     }
+  }
 
-    aplicarCupon(resultado.cupon)
-    setCodigo('')
-    setEstado('idle')
+  function alPresionarEnter(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter') return
+    // Evita que Enter dispare el submit del formulario padre del checkout.
+    e.preventDefault()
+    void enviar()
   }
 
   if (cupon) {
@@ -82,7 +95,7 @@ export function CouponInput({
 
   if (esCheckout) {
     return (
-      <form onSubmit={enviar} className={className}>
+      <div className={className}>
         <label
           htmlFor="cupon-checkout"
           className="mb-1.5 block text-xs font-medium text-base-content/60"
@@ -98,12 +111,14 @@ export function CouponInput({
               setCodigo(e.target.value.toUpperCase())
               if (estado === 'error') setEstado('idle')
             }}
+            onKeyDown={alPresionarEnter}
             placeholder="Ingresá tu cupón"
             aria-invalid={estado === 'error'}
             className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-base-content/35"
           />
           <button
-            type="submit"
+            type="button"
+            onClick={() => void enviar()}
             disabled={estado === 'cargando' || !codigo.trim()}
             className="shrink-0 border-l border-line/70 px-4 text-xs font-semibold uppercase tracking-wide transition-colors hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -119,12 +134,12 @@ export function CouponInput({
             {mensaje}
           </p>
         )}
-      </form>
+      </div>
     )
   }
 
   return (
-    <form onSubmit={enviar} className={className}>
+    <div className={className}>
       <div className="flex">
         <input
           type="text"
@@ -133,6 +148,7 @@ export function CouponInput({
             setCodigo(e.target.value.toUpperCase())
             if (estado === 'error') setEstado('idle')
           }}
+          onKeyDown={alPresionarEnter}
           placeholder="Cupón de descuento"
           aria-label="Cupón de descuento"
           aria-invalid={estado === 'error'}
@@ -142,7 +158,8 @@ export function CouponInput({
           className="input input-sm flex-1 min-w-0 rounded-none border-r-0 bg-base-100 uppercase"
         />
         <button
-          type="submit"
+          type="button"
+          onClick={() => void enviar()}
           disabled={estado === 'cargando' || !codigo.trim()}
           className="btn btn-sm btn-outline rounded-none px-4 shrink-0"
         >
@@ -154,6 +171,6 @@ export function CouponInput({
           {mensaje}
         </p>
       )}
-    </form>
+    </div>
   )
 }

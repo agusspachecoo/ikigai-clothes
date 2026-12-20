@@ -278,7 +278,7 @@ export function Checkout() {
   const correspondeEnvioGratis =
     envio_gratis_activo && umbral_envio_gratis > 0 && subtotalConDescuento >= umbral_envio_gratis
   const costoEnvioCobrado = retiro || esEnvioGratisObera || correspondeEnvioGratis ? 0 : costoEnvio
-  const totalFinal = subtotalConDescuento + costoEnvioCobrado
+  const totalFinal = Math.max(0, Math.round((subtotalConDescuento + costoEnvioCobrado) * 100) / 100)
   const faltaParaEnvioGratis = Math.max(0, umbral_envio_gratis - subtotalConDescuento)
 
   const errores: ErroresFormulario = validarFormulario(form, { retiro })
@@ -1047,7 +1047,10 @@ export function Checkout() {
               </ul>
 
               <div className="mt-5 border-t border-line/60 pt-5">
-                <CouponInput variant="checkout" />
+                <CouponInput
+                  variant="checkout"
+                  subtotal={totales.subtotalPostPromociones}
+                />
               </div>
 
               <dl className="mt-5 space-y-3 text-sm">

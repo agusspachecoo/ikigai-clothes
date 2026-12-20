@@ -66,7 +66,10 @@ Deno.serve(async (req) => {
         cupon: {
           codigo: resultado.cupon!.codigo,
           descripcion: resultado.cupon!.descripcion,
-          descuentoFijo: resultado.descuento,
+          tipo: resultado.cupon!.tipo,
+          valor: resultado.cupon!.valor,
+          descuento_maximo: resultado.cupon!.descuento_maximo,
+          minimo_compra: resultado.cupon!.minimo_compra,
         },
       },
       {},
