@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { formatearPrecio } from './precios'
 
 export interface CuponAplicado {
   codigo: string
@@ -36,6 +37,27 @@ export function esCuponAplicado(valor: unknown): valor is CuponAplicado {
 export type ResultadoCupon =
   | { ok: true; descuento: number; cupon: CuponAplicado }
   | { ok: false; motivo: string }
+
+/** Texto corto del beneficio del cupón, ej. `30% OFF` o `$5.000 OFF`. */
+export function formatearBeneficioCupon(
+  cupon: Pick<CuponAplicado, 'tipo' | 'valor'>,
+): string {
+  const valor = Number(cupon.valor) || 0
+  if (cupon.tipo === 'porcentaje') {
+    const porcentaje = Number.isInteger(valor)
+      ? String(valor)
+      : valor.toLocaleString('es-AR', { maximumFractionDigits: 2 })
+    return `${porcentaje}% OFF`
+  }
+  return `$${formatearPrecio(valor)} OFF`
+}
+
+/** Línea lista para el resumen: `Cupón IKIGAI (30% OFF)`. */
+export function etiquetaCuponResumen(
+  cupon: Pick<CuponAplicado, 'codigo' | 'tipo' | 'valor'>,
+): string {
+  return `Cupón ${cupon.codigo} (${formatearBeneficioCupon(cupon)})`
+}
 
 /**
  * Único cálculo del descuento de cupón en el cliente. Espejo 1:1 de

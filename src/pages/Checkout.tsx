@@ -22,6 +22,10 @@ import { UploadComprobante } from '../components/UploadComprobante'
 import { AvisoReclamoPedido } from '../components/AvisoReclamoPedido'
 import { AccesoCheckout } from '../components/AccesoCheckout'
 import { formatearPrecio } from '../lib/precios'
+import {
+  etiquetaCuponResumen,
+  formatearBeneficioCupon,
+} from '../lib/cupones'
 import { CONTACTO } from '../lib/contacto'
 import {
   validarFormulario,
@@ -191,6 +195,8 @@ export function Checkout() {
     descuentoTransferencia,
   } = totales
   const subtotalConDescuento = totales.totalConDescuento
+  const etiquetaCupon = cupon ? etiquetaCuponResumen(cupon) : 'Cupón'
+  const beneficioCupon = cupon ? formatearBeneficioCupon(cupon) : null
 
   const aplicarCotizacion = useCallback(
     (res: ResultadoCotizacion | null, cpConsultado: string) => {
@@ -623,6 +629,7 @@ export function Checkout() {
       envioGratis: res.envio_gratis ?? false,
       total: res.monto_total ?? totalFinal,
       cuponCodigo,
+      cuponBeneficio: beneficioCupon,
       envioLabel,
       retiro,
       nombre: nombreCompleto,
@@ -951,7 +958,7 @@ export function Checkout() {
                 etiqueta="Transferencia bancaria"
                 descripcion={
                   descuento_transferencia > 0
-                    ? `${Math.round(descuento_transferencia * 100)}% de descuento, sin comisión`
+                    ? `${Math.round(descuento_transferencia * 100)}% de descuento sobre el subtotal, sin comisión`
                     : 'Sin comisión'
                 }
                 badge={
@@ -1100,11 +1107,18 @@ export function Checkout() {
 
                     {descuentoCupon > 0 && (
                       <div className="flex items-baseline justify-between gap-4 text-success">
-                        <dt className="font-medium">Cupón {cupon?.codigo}</dt>
+                        <dt className="font-medium">{etiquetaCupon}</dt>
                         <dd className="font-semibold tabular-nums">
                           -${formatearPrecio(descuentoCupon)}
                         </dd>
                       </div>
+                    )}
+
+                    {descuentoCupon > 0 && descuentoTransferencia > 0 && (
+                      <p className="border-t border-success/15 pt-2 text-[11px] leading-snug text-base-content/60">
+                        El cupón y el descuento por transferencia se calculan sobre el mismo
+                        subtotal (no en cascada).
+                      </p>
                     )}
                   </div>
                 )}
@@ -1435,7 +1449,13 @@ function ConfirmacionPedido({
               )}
               {pedido.descuentoCupon > 0 && (
                 <Fila
-                  etiqueta={`Cupón ${pedido.cuponCodigo ?? ''}`.trim()}
+                  etiqueta={
+                    pedido.cuponCodigo
+                      ? `Cupón ${pedido.cuponCodigo}${
+                          pedido.cuponBeneficio ? ` (${pedido.cuponBeneficio})` : ''
+                        }`
+                      : 'Cupón'
+                  }
                   valor={`-$${formatearPrecio(pedido.descuentoCupon)}`}
                   clase="text-success font-medium"
                 />

@@ -226,7 +226,13 @@ export function CheckoutResultado({ status }: Props) {
                 )}
                 {resumen.descuentoCupon > 0 && (
                   <Fila
-                    etiqueta={`Cupón ${resumen.cuponCodigo ?? ''}`.trim()}
+                    etiqueta={
+                      resumen.cuponCodigo
+                        ? `Cupón ${resumen.cuponCodigo}${
+                            resumen.cuponBeneficio ? ` (${resumen.cuponBeneficio})` : ''
+                          }`
+                        : 'Cupón'
+                    }
                     valor={`-$${formatearPrecio(resumen.descuentoCupon)}`}
                     clase="text-success font-medium"
                   />

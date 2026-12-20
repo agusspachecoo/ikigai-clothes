@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { useCart } from '../context/cart'
-import { aplicarCupon as validarCupon } from '../lib/cupones'
+import { aplicarCupon as validarCupon, formatearBeneficioCupon } from '../lib/cupones'
 
 /** Campo para aplicar un cupón de descuento. Reutilizado en carrito y checkout. */
 export function CouponInput({
@@ -50,6 +50,7 @@ export function CouponInput({
   }
 
   if (cupon) {
+    const beneficio = formatearBeneficioCupon(cupon)
     if (esCheckout) {
       return (
         <div
@@ -58,7 +59,7 @@ export function CouponInput({
           <div className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2 text-xs">
               <span className="badge badge-sm badge-success shrink-0 font-semibold">
-                {cupon.codigo}
+                {cupon.codigo} · {beneficio}
               </span>
               <span className="truncate text-base-content/70">
                 {cupon.descripcion ?? 'Cupón aplicado'}
@@ -79,7 +80,9 @@ export function CouponInput({
     return (
       <div className={`flex items-center justify-between gap-2 ${className}`}>
         <span className="flex items-center gap-2 text-xs min-w-0">
-          <span className="badge badge-sm badge-primary shrink-0">{cupon.codigo}</span>
+          <span className="badge badge-sm badge-primary shrink-0">
+            {cupon.codigo} · {beneficio}
+          </span>
           <span className="opacity-70 truncate">{cupon.descripcion ?? 'Cupón aplicado'}</span>
         </span>
         <button

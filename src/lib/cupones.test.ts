@@ -16,6 +16,8 @@ import {
   aplicarCupon,
   calcularDescuentoCupon,
   esCuponAplicado,
+  etiquetaCuponResumen,
+  formatearBeneficioCupon,
   type CuponAplicado,
 } from './cupones'
 
@@ -49,6 +51,25 @@ describe('calcularDescuentoCupon', () => {
   it('devuelve 0 sin cupón o con subtotal no positivo', () => {
     expect(calcularDescuentoCupon(null, 50_000)).toBe(0)
     expect(calcularDescuentoCupon(BASE, 0)).toBe(0)
+  })
+})
+
+describe('formatearBeneficioCupon', () => {
+  it('muestra el porcentaje del cupón', () => {
+    expect(formatearBeneficioCupon({ tipo: 'porcentaje', valor: 30 })).toBe('30% OFF')
+    expect(formatearBeneficioCupon({ tipo: 'porcentaje', valor: 12.5 })).toBe('12,5% OFF')
+  })
+
+  it('muestra el monto cuando el cupón es fijo', () => {
+    expect(formatearBeneficioCupon({ tipo: 'fijo', valor: 24_638 })).toBe('$24.638 OFF')
+  })
+})
+
+describe('etiquetaCuponResumen', () => {
+  it('arma la línea de descuento con código y beneficio', () => {
+    expect(
+      etiquetaCuponResumen({ codigo: 'IKIGAI', tipo: 'porcentaje', valor: 30 }),
+    ).toBe('Cupón IKIGAI (30% OFF)')
   })
 })
 

@@ -5,15 +5,25 @@ const mocks = vi.hoisted(() => ({
   validarCupon: vi.fn(),
   aplicarCupon: vi.fn(),
   quitarCupon: vi.fn(),
+  cuponActual: null as null | {
+    codigo: string
+    descripcion: string | null
+    tipo: 'porcentaje' | 'fijo'
+    valor: number
+    descuento_maximo: null
+    minimo_compra: number
+  },
 }))
 
 vi.mock('../lib/cupones', () => ({
   aplicarCupon: mocks.validarCupon,
+  formatearBeneficioCupon: (cupon: { tipo: 'porcentaje' | 'fijo'; valor: number }) =>
+    cupon.tipo === 'porcentaje' ? `${cupon.valor}% OFF` : `$${cupon.valor} OFF`,
 }))
 
 vi.mock('../context/cart', () => ({
   useCart: () => ({
-    cupon: null,
+    cupon: mocks.cuponActual,
     total: 1000,
     totalesTarjeta: { subtotalPostPromociones: 800 },
     aplicarCupon: mocks.aplicarCupon,
@@ -47,6 +57,15 @@ describe('CouponInput', () => {
     mocks.validarCupon.mockReset()
     mocks.aplicarCupon.mockReset()
     mocks.quitarCupon.mockReset()
+    mocks.cuponActual = null
+  })
+
+  it('muestra el beneficio en el badge del cupón aplicado', () => {
+    mocks.cuponActual = { ...CUPON, codigo: 'IKIGAI', valor: 30 }
+
+    render(<CouponInput variant="checkout" />)
+
+    expect(screen.getByText('IKIGAI · 30% OFF')).toBeInTheDocument()
   })
 
   it('normaliza el código y no dispara el submit del form padre', async () => {

@@ -26,6 +26,8 @@ export interface ResumenPedido {
   envioGratis: boolean
   total: number
   cuponCodigo: string | null
+  /** Beneficio corto del cupón, ej. `30% OFF` o `$5.000 OFF`. */
+  cuponBeneficio?: string | null
   /** Etiqueta lista para mostrar del método de envío elegido. */
   envioLabel: string
   retiro: boolean
@@ -118,6 +120,8 @@ export function leerResumen(id: string): ResumenPedido | null {
       envioGratis: Boolean(datos.envioGratis),
       total: Number(datos.total),
       cuponCodigo: datos.cuponCodigo ?? null,
+      cuponBeneficio:
+        typeof datos.cuponBeneficio === 'string' ? datos.cuponBeneficio : null,
       envioLabel: datos.envioLabel ?? '',
       retiro: Boolean(datos.retiro),
       nombre: datos.nombre ?? '',
