@@ -128,4 +128,34 @@ describe('HeroCarousel', () => {
     expect(screen.queryByLabelText('Cargando banner')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Slide siguiente')).toBeInTheDocument()
   })
+
+  it('mantiene relación 4:3 y object-top en mobile sin alturas fijas ni shrink-0', async () => {
+    vi.mocked(getBannersPublic).mockResolvedValue({ data: BANNERS, error: null })
+
+    renderHero()
+
+    const imagen = await screen.findByRole('img', { name: 'Banner real' })
+    const hero = screen.getByLabelText('Banner principal')
+    const slide = imagen.closest('picture')?.parentElement
+
+    const clasesHero = hero.className.split(/\s+/)
+    expect(clasesHero).toContain('aspect-[4/3]')
+    expect(clasesHero).toContain('w-full')
+    expect(clasesHero).toContain('md:h-[70vh]')
+    expect(clasesHero.some((c) => /^(h-|min-h-|max-h-)/.test(c))).toBe(false)
+    expect(clasesHero).not.toContain('overflow-hidden')
+
+    const clasesSlide = slide?.className.split(/\s+/) ?? []
+    expect(clasesSlide).toContain('aspect-[4/3]')
+    expect(clasesSlide).toContain('w-full')
+    expect(clasesSlide).toContain('min-w-full')
+    expect(clasesSlide).not.toContain('shrink-0')
+    expect(clasesSlide.some((c) => /^(h-|min-h-|max-h-)/.test(c))).toBe(false)
+    expect(clasesSlide).toContain('md:aspect-auto')
+    expect(clasesSlide).toContain('md:h-full')
+
+    expect(imagen.className).toContain('object-cover')
+    expect(imagen.className).toContain('object-top')
+    expect(imagen.className).toContain('md:object-center')
+  })
 })

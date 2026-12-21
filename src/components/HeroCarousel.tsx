@@ -54,7 +54,7 @@ const BANNERS_POR_DEFECTO: Banner[] = [
 
 const AUTOPLAY_MS = 5000
 const CLASE_HERO =
-  'relative h-[50vh] min-h-[280px] max-h-[480px] sm:h-[60vh] sm:min-h-[340px] sm:max-h-[520px] md:h-[70vh] md:min-h-[420px] md:max-h-[80vh] w-full overflow-hidden bg-base-200 animate-fade-in touch-pan-y'
+  'relative aspect-[4/3] w-full overflow-x-clip bg-base-200 animate-fade-in touch-pan-y md:aspect-auto md:h-[70vh] md:min-h-[420px] md:max-h-[80vh] md:overflow-hidden'
 
 function BannerImagen({
   banner,
@@ -84,13 +84,13 @@ function BannerImagen({
         onError={(e) => {
           ;(e.currentTarget as HTMLElement).style.display = 'none'
         }}
-        className="h-full w-full object-cover object-center"
+        className="absolute inset-0 h-full w-full object-cover object-top md:object-center"
       />
     )
   }
 
   return (
-    <picture className="block h-full w-full">
+    <picture className="absolute inset-0 block h-full w-full">
       <source media="(max-width: 767px)" srcSet={urlMobile} />
       <source media="(min-width: 768px)" srcSet={urlDesktop} />
       <img
@@ -101,7 +101,7 @@ function BannerImagen({
         decoding={prioridad ? 'sync' : 'async'}
         onLoad={onReady}
         onError={() => setFallo(true)}
-        className="h-full w-full object-cover object-center"
+        className="h-full w-full object-cover object-top md:object-center"
       />
     </picture>
   )
@@ -189,11 +189,11 @@ export function HeroCarousel() {
       }}
     >
       <div
-        className="flex h-full w-full transition-transform duration-700 ease-out"
+        className="flex w-full transition-transform duration-700 ease-out md:h-full"
         style={{ transform: `translateX(-${actual * 100}%)` }}
       >
         {banners.map((banner, i) => (
-          <div key={banner.id} className="relative h-full w-full min-h-[280px] shrink-0">
+          <div key={banner.id} className="relative aspect-[4/3] w-full min-w-full md:aspect-auto md:h-full">
             <BannerImagen
               banner={banner}
               prioridad={i === 0}
