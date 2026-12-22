@@ -4,6 +4,7 @@ import { useTienda } from '../context/tienda'
 import { useCierreModal } from '../hooks/useCierreModal'
 import { CouponInput } from './CouponInput'
 import { formatearPrecio, montoCuota } from '../lib/precios'
+import { etiquetaCuponResumen } from '../lib/cupones'
 import { ImagenSegura } from './ImagenSegura'
 
 export function CarritoDrawer() {
@@ -11,6 +12,7 @@ export function CarritoDrawer() {
     items,
     count,
     total,
+    cupon,
     descuentoCupon,
     descuentoOutfit,
     descuentoPromociones,
@@ -196,7 +198,7 @@ export function CarritoDrawer() {
                 )}
                 {descuentoCupon > 0 && (
                   <div className="flex justify-between text-success">
-                    <dt>Descuento cupón</dt>
+                    <dt>{cupon ? etiquetaCuponResumen(cupon) : 'Descuento cupón'}</dt>
                     <dd>−${formatearPrecio(descuentoCupon)}</dd>
                   </div>
                 )}

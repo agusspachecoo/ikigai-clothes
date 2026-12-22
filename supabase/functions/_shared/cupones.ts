@@ -37,21 +37,57 @@ export function motivoRechazo(c: Cupon, subtotal: number, ahora = HOY()): string
   return ''
 }
 
+export interface ResultadoCuponPorBases {
+  subtotalLista: number
+  subtotalTransferencia: number
+  /** Monto descontado por la tienda al pagar por transferencia (no el cupón). */
+  descuentoMetodoTransferencia: number
+  /** Descuento del cupón calculado sobre la base de lista. */
+  descuentoLista: number
+  /** Total tras aplicar el cupón sobre la base de lista. */
+  totalLista: number
+  /** Descuento del cupón calculado sobre la base de transferencia. */
+  descuentoTransferencia: number
+  /** Total tras aplicar el cupón sobre la base de transferencia. */
+  totalTransferencia: number
+}
+
+export interface OpcionesCalculoCupon {
+  /**
+   * Subtotal usado para validar `minimo_compra` cuando la base de cálculo del
+   * descuento (ej. transferencia) es distinta a la base de lista.
+   */
+  subtotalMinimo?: number
+}
+
 /**
  * Descuento en pesos para un cupón sobre un subtotal dado.
  * Espejo 1:1 de `src/lib/cupones.ts::calcularDescuentoCupon`.
  *
- * La base es el subtotal de productos con promociones automáticas ya
- * descontadas (`subtotalPostPromociones`), siempre sin envío. El cupón y el
- * descuento por transferencia se calculan sobre esa misma base, no en cascada.
- * `valor` en porcentaje está en puntos porcentuales (20 = 20%, no 0.20).
+ * Para cupones porcentuales (`tipo === 'porcentaje'`), `valor` está en puntos
+ * porcentuales (20 = 20%, no 0.20) y se redondea a pesos enteros con
+ * `Math.round(base * (valor / 100))`. Se aplica por separado sobre cada base
+ * (lista o transferencia), nunca restando el monto nominal de lista al precio
+ * con descuento por transferencia.
+ *
+ * Para cupones fijos (`tipo === 'fijo'`), respeta `minimo_compra`,
+ * `descuento_maximo` y nunca descuenta más que la base (el envío nunca entra).
  */
-export function calcularDescuento(c: Cupon, subtotal: number): number {
+export function calcularDescuento(
+  c: Pick<Cupon, 'tipo' | 'valor' | 'descuento_maximo' | 'minimo_compra'>,
+  subtotal: number,
+  opciones: OpcionesCalculoCupon = {},
+): number {
   const base = Number(subtotal) || 0
   if (base <= 0) return 0
 
+  const baseMinimo = opciones.subtotalMinimo ?? base
+  if (c.minimo_compra != null && baseMinimo < Number(c.minimo_compra)) {
+    return 0
+  }
+
   const valor = Number(c.valor) || 0
-  let descuento = c.tipo === 'porcentaje' ? (base * valor) / 100 : valor
+  let descuento = c.tipo === 'porcentaje' ? Math.round(base * (valor / 100)) : valor
 
   if (c.descuento_maximo != null) {
     descuento = Math.min(descuento, Number(c.descuento_maximo))
@@ -59,6 +95,61 @@ export function calcularDescuento(c: Cupon, subtotal: number): number {
 
   // Nunca se descuenta más que el subtotal (el envío nunca entra en el descuento)
   return Math.max(0, Math.min(Math.round(descuento * 100) / 100, base))
+}
+
+/**
+ * Calcula de forma proporcional el cupón sobre ambas bases (lista y
+ * transferencia). Espejo 1:1 de `src/lib/cupones.ts::calcularCuponPorBases`.
+ *
+ * `descuentoTransferenciaTienda` es fracción (`0.2` = 20%, nunca `20`).
+ */
+export function calcularCuponPorBases(
+  c: Pick<Cupon, 'tipo' | 'valor' | 'descuento_maximo' | 'minimo_compra'> | null,
+  subtotalLista: number,
+  descuentoTransferenciaTienda: number,
+  montoPrecioFijoTransferencia = 0,
+): ResultadoCuponPorBases {
+  const lista = Math.max(0, Math.round((Number(subtotalLista) || 0) * 100) / 100)
+  const pctTransferencia = Math.min(
+    1,
+    Math.max(0, Number(descuentoTransferenciaTienda) || 0),
+  )
+  const precioFijoTransf = Math.max(0, Number(montoPrecioFijoTransferencia) || 0)
+  const baseDescuentoTransferencia = Math.max(
+    0,
+    Math.round((lista - precioFijoTransf) * 100) / 100,
+  )
+  const subtotalTransferencia = Math.max(
+    0,
+    Math.round(lista - baseDescuentoTransferencia * pctTransferencia),
+  )
+  const descuentoMetodoTransferencia = Math.max(
+    0,
+    Math.round((lista - subtotalTransferencia) * 100) / 100,
+  )
+
+  const descuentoLista = c
+    ? calcularDescuento(c, lista, { subtotalMinimo: lista })
+    : 0
+  const totalLista = Math.max(0, Math.round((lista - descuentoLista) * 100) / 100)
+
+  const descuentoTransferencia = c
+    ? calcularDescuento(c, subtotalTransferencia, { subtotalMinimo: lista })
+    : 0
+  const totalTransferencia = Math.max(
+    0,
+    Math.round((subtotalTransferencia - descuentoTransferencia) * 100) / 100,
+  )
+
+  return {
+    subtotalLista: lista,
+    subtotalTransferencia,
+    descuentoMetodoTransferencia,
+    descuentoLista,
+    totalLista,
+    descuentoTransferencia,
+    totalTransferencia,
+  }
 }
 
 export function validarCupon(c: Cupon | null, subtotal: number): ResultadoValidacion {

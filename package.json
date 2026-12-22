@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "sitemap": "node scripts/generar-sitemap.mjs",
+    "migrar:cloudinary": "node scripts/migrar-a-cloudinary.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "postbuild": "node scripts/generar-sitemap.mjs",

@@ -1,6 +1,6 @@
 # Ikigai Clothes - E-commerce
 
-Tienda online de ropa urbana/deportiva. Stack: React + TypeScript + Vite + Tailwind CSS + DaisyUI + Supabase (+ Edge Functions) + Mercado Pago. Deploy en Vercel.
+Tienda online de ropa urbana/deportiva. Stack: React + TypeScript + Vite + Tailwind CSS + DaisyUI + Supabase (+ Edge Functions) + Cloudinary + Mercado Pago. Deploy en Vercel.
 
 ## Setup
 
@@ -19,6 +19,8 @@ npm run dev
 | `VITE_SUPABASE_URL` | URL del proyecto Supabase. |
 | `VITE_SUPABASE_ANON_KEY` | Anon key pública de Supabase. |
 | `VITE_MERCADOPAGO_PUBLIC_KEY` | Public key de Mercado Pago (producción). |
+| `VITE_CLOUDINARY_CLOUD_NAME` | Cloud name de Cloudinary usado para subir imágenes desde el panel. |
+| `VITE_CLOUDINARY_UPLOAD_PRESET` | Upload preset unsigned de Cloudinary (por ejemplo `ikigai_admin`). |
 | `VITE_ENVIOPACK_API_KEY` | No se usa en el frontend. La credencial real vive en las Edge Functions (ver abajo). Se deja como referencia/placeholder. |
 | `VITE_ENVIOPACK_ORIGEN_CP` | Código postal de despacho del local (origen). Se envía a la cotización y se guarda como metadata en el payload de envío de la orden. Si se omite, la Edge Function usa `ENVIOPACK_ORIGEN_CP` (default 3360). Se sigue aceptando la vieja `VITE_ZIPPIN_ORIGIN_CP` por compatibilidad. |
 | `VITE_SHOWROOM_IMAGE_URL` | (opcional) Respaldo de la imagen del bloque de showroom. La fuente real es el panel (ver abajo); esta variable solo se usa si no se subió ninguna foto. |
@@ -76,9 +78,8 @@ La plantilla **Reset Password** de Authentication → Email Templates debe usar
   pasos de 0.15 hasta 0.4 y, si todavía pesa demasiado, reduce el tamaño un 20 %
   por vuelta, con el objetivo de 320 KB. Sale en WebP (JPG si el navegador no
   lo soporta).
-- El archivo comprimido sube al bucket `product-images`, en la carpeta
-  `showroom/`. Al subir una foto nueva se borra la anterior de esa carpeta para no
-  acumular versiones.
+- El archivo comprimido sube a Cloudinary en la carpeta `ikigai/showroom/`
+  (antes subía al bucket `product-images`).
 - La URL pública se guarda en `config_tienda.clave = 'imagen_showroom'` (migración
   `020_showroom.sql`) y el frontend la lee por `useTienda()`. Si está vacía, el
   bloque muestra un placeholder y se puede usar `VITE_SHOWROOM_IMAGE_URL` como
@@ -105,7 +106,7 @@ Sobre los banners:
 - `HeroCarousel` arma un `<picture>`: la fuente mobile gana hasta 767 px y la
   desktop a partir de 768 px. Si el slide no tiene imagen mobile, se usa la
   desktop en todos los tamaños.
-- Las dos imágenes van a la carpeta `banners/` del bucket `product-images`, sin
+- Las dos imágenes van a la carpeta `ikigai/banners/` de Cloudinary, sin
   borrar la anterior al subir: `borrarAnterior` dejaría una sola imagen viva por
   carpeta y una de las dos se comería a la otra.
 
@@ -122,9 +123,60 @@ deshabilitados:
 - Por defecto el catálogo muestra todo: el filtro "solo con stock"
   (`soloConStock` en `src/lib/filtros.ts`) está apagado.
 
-## Storage (imágenes y comprobantes)
+## Imágenes con Cloudinary
 
-Dos buckets, con permisos distintos porque el contenido también lo es:
+Las fotos nuevas del catálogo, outfits, banners, categorías, reseñas, comunidad,
+showroom y quiénes somos se suben directo a **Cloudinary** con el preset unsigned
+`ikigai_admin` (`src/lib/cloudinary.ts` → `subirImagen` en `src/lib/adminApi.ts`).
+La subida no agrega transformaciones ni `eager`: se envía el archivo que ya
+preparó el compresor del panel y Cloudinary devuelve su `secure_url`.
+
+Variables del frontend:
+
+```bash
+VITE_CLOUDINARY_CLOUD_NAME=tu_cloud_name
+VITE_CLOUDINARY_UPLOAD_PRESET=ikigai_admin
+```
+
+El preset debe estar configurado como **unsigned** en Cloudinary. `eliminarImagen`
+solo borra archivos legacy de Supabase Storage; las imágenes de Cloudinary no se
+borran desde el navegador porque requerirían exponer la API secret.
+
+### Migración desde el Supabase viejo
+
+El script `scripts/migrar-a-cloudinary.mjs` copia las tablas al proyecto Supabase
+nuevo (upsert por PK, respetando FKs), descarga cada imagen pública referenciada
+en las filas, la sube a Cloudinary **sin recomprimir ni transformar** y reemplaza
+la URL en el destino por la de `res.cloudinary.com`. Guarda un mapa local para
+reanudar sin volver a subir lo ya migrado.
+
+```bash
+# Completar en .env.local o exportar en la terminal:
+# OLD_SUPABASE_URL, OLD_SUPABASE_SERVICE_KEY
+# NEW_SUPABASE_URL, NEW_SUPABASE_SERVICE_KEY
+# CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+npm run migrar:cloudinary
+```
+
+Notas:
+
+- Por defecto solo migra el bucket público `product-images`
+  (`MIGRAR_BUCKETS` para cambiarlo). El bucket privado `comprobantes` **no** se
+  sube a Cloudinary: contiene datos bancarios y sigue en Supabase Storage.
+- Los usuarios de Auth no están en las tablas públicas. Si migrás `perfiles` o
+  `favoritos`, sus IDs tienen que existir en `auth.users` del proyecto nuevo.
+- Las tablas se pueden filtrar con `MIGRAR_TABLAS` / `OMITIR_TABLAS`. El orden
+  por defecto ya contempla dependencias (`productos` antes de `orden_items`, etc.).
+- El mapa queda en `scripts/migrar-a-cloudinary.map.json` (ignorado por git).
+  Las imágenes con error se reintentan en la próxima corrida.
+- Solo se migran las imágenes referenciadas en filas; los archivos huérfanos de
+  Storage que ninguna tabla referencia no se suben.
+
+## Storage legacy (imágenes viejas y comprobantes)
+
+Supabase Storage queda para los archivos legacy del bucket público
+`product-images` y para el bucket privado `comprobantes`. Dos buckets, con
+permisos distintos porque el contenido también lo es:
 
 | Bucket | `public` | Contenido | Quién escribe |
 | --- | --- | --- | --- |

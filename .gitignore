@@ -32,3 +32,7 @@ supabase/functions/.env
 
 # Vercel
 .vercel
+
+# Mapa de reanudación de la migración a Cloudinary
+scripts/migrar-a-cloudinary.map.json
+scripts/migrar-a-cloudinary.map.json.tmp

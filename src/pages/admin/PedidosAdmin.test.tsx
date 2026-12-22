@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PedidosAdmin } from './PedidosAdmin'
 import { comprobanteFirmado, getOrdenesAdmin } from '../../lib/adminApi'
-import { IMAGEN_FALLBACK } from '../../lib/imagenes'
 
 vi.mock('../../lib/adminApi', () => ({
   getOrdenesAdmin: vi.fn(),
@@ -62,28 +61,18 @@ describe('PedidosAdmin', () => {
     vi.mocked(comprobanteFirmado).mockResolvedValue({ url: SIGNED_URL, error: null })
   })
 
-  it('muestra el comprobante con la URL normalizada y usa el fallback si falla', async () => {
+  it('abre el comprobante directamente sin abrir el modal de detalle', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
     render(<PedidosAdmin />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ver comprobante' }))
 
-    const botones = Array.from(document.querySelectorAll('button')).filter(
-      (b) => b.textContent?.trim() === 'Ver comprobante',
-    )
-    expect(botones.length).toBe(2)
-    fireEvent.click(botones[botones.length - 1])
+    await waitFor(() => expect(comprobanteFirmado).toHaveBeenCalledWith('comprobantes/abc-123-456.jpg'))
 
-    await waitFor(() => expect(comprobanteFirmado).toHaveBeenCalled())
-
-    const img = await waitFor(() => {
-      const el = document.querySelector('img[alt="Comprobante de pago"]')
-      expect(el).not.toBeNull()
-      return el as HTMLImageElement
-    })
-    await waitFor(() => expect(img.getAttribute('src')).toBe(SIGNED_URL))
-
-    fireEvent.error(img)
-    await waitFor(() => expect(img.getAttribute('src')).toBe(IMAGEN_FALLBACK))
+    const imagen = await screen.findByRole('img', { name: 'Comprobante de pago' })
+    expect(imagen).toHaveAttribute('src', SIGNED_URL)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(openSpy).not.toHaveBeenCalled()
   })
 
   it('muestra la miniatura del producto en el detalle del pedido', async () => {

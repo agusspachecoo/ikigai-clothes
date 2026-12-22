@@ -14,6 +14,7 @@ vi.mock('./supabase', () => ({
 
 import {
   aplicarCupon,
+  calcularCuponPorBases,
   calcularDescuentoCupon,
   esCuponAplicado,
   etiquetaCuponResumen,
@@ -48,9 +49,85 @@ describe('calcularDescuentoCupon', () => {
     ).toBe(12_345.68)
   })
 
+  it('redondea el cupón porcentual a pesos enteros', () => {
+    expect(calcularDescuentoCupon({ ...BASE, valor: 10 }, 33_333)).toBe(3_333)
+    expect(calcularDescuentoCupon({ ...BASE, valor: 30 }, 26_666)).toBe(8_000)
+  })
+
+  it('respeta minimo_compra y permite validar contra subtotalMinimo de lista', () => {
+    const conMinimo: CuponAplicado = { ...BASE, tipo: 'fijo', valor: 10_000, minimo_compra: 90_000 }
+    expect(calcularDescuentoCupon(conMinimo, 80_000)).toBe(0)
+    expect(calcularDescuentoCupon(conMinimo, 80_000, { subtotalMinimo: 100_000 })).toBe(10_000)
+  })
+
   it('devuelve 0 sin cupón o con subtotal no positivo', () => {
     expect(calcularDescuentoCupon(null, 50_000)).toBe(0)
     expect(calcularDescuentoCupon(BASE, 0)).toBe(0)
+  })
+})
+
+describe('calcularCuponPorBases', () => {
+  it('calcula cupones porcentuales por separado en lista y transferencia', () => {
+    const resultado = calcularCuponPorBases({ ...BASE, valor: 30 }, 100_000, 0.2)
+
+    expect(resultado).toEqual({
+      subtotalLista: 100_000,
+      subtotalTransferencia: 80_000,
+      descuentoMetodoTransferencia: 20_000,
+      descuentoLista: 30_000,
+      totalLista: 70_000,
+      descuentoTransferencia: 24_000,
+      totalTransferencia: 56_000,
+    })
+  })
+
+  it('redondea la base de transferencia y el cupón porcentual en montos impares', () => {
+    const resultado = calcularCuponPorBases({ ...BASE, valor: 30 }, 33_333, 0.2)
+
+    expect(resultado.subtotalTransferencia).toBe(26_666)
+    expect(resultado.descuentoMetodoTransferencia).toBe(6_667)
+    expect(resultado.descuentoLista).toBe(10_000)
+    expect(resultado.totalLista).toBe(23_333)
+    expect(resultado.descuentoTransferencia).toBe(8_000)
+    expect(resultado.totalTransferencia).toBe(18_666)
+  })
+
+  it('aplica cupones fijos respetando tope, mínimo de compra y piso en 0', () => {
+    const fijoConTope: CuponAplicado = {
+      ...BASE,
+      tipo: 'fijo',
+      valor: 25_000,
+      descuento_maximo: 15_000,
+      minimo_compra: 90_000,
+    }
+    const resultado = calcularCuponPorBases(fijoConTope, 100_000, 0.2)
+    expect(resultado.descuentoLista).toBe(15_000)
+    expect(resultado.totalLista).toBe(85_000)
+    expect(resultado.descuentoTransferencia).toBe(15_000)
+    expect(resultado.totalTransferencia).toBe(65_000)
+
+    const bajoMinimo = calcularCuponPorBases(fijoConTope, 80_000, 0.2)
+    expect(bajoMinimo.descuentoLista).toBe(0)
+    expect(bajoMinimo.descuentoTransferencia).toBe(0)
+
+    const mayorAlTotal = calcularCuponPorBases(
+      { ...BASE, tipo: 'fijo', valor: 50_000, descuento_maximo: null, minimo_compra: 0 },
+      15_000,
+      0.2,
+    )
+    expect(mayorAlTotal.descuentoLista).toBe(15_000)
+    expect(mayorAlTotal.totalLista).toBe(0)
+    expect(mayorAlTotal.descuentoTransferencia).toBe(12_000)
+    expect(mayorAlTotal.totalTransferencia).toBe(0)
+  })
+
+  it('no vuelve a aplicar el 20% de transferencia a la porción de precio fijo', () => {
+    const resultado = calcularCuponPorBases({ ...BASE, valor: 10 }, 85_000, 0.2, 35_000)
+
+    expect(resultado.descuentoMetodoTransferencia).toBe(10_000)
+    expect(resultado.subtotalTransferencia).toBe(75_000)
+    expect(resultado.descuentoTransferencia).toBe(7_500)
+    expect(resultado.totalTransferencia).toBe(67_500)
   })
 })
 

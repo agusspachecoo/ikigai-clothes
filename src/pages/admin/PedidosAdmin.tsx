@@ -9,7 +9,6 @@ import {
   type OrdenConItems,
 } from '../../lib/adminApi'
 import { useCierreModal } from '../../hooks/useCierreModal'
-import { IMAGEN_FALLBACK, obtenerUrlImagen } from '../../lib/imagenes'
 import { MiniaturaProducto } from '../../components/MiniaturaProducto'
 import { LightboxProducto, type ProductoLightbox } from '../../components/LightboxProducto'
 
@@ -48,6 +47,12 @@ const METODO_LABEL: Record<string, string> = {
   transferencia: 'Transferencia bancaria',
 }
 
+type EstadoComprobanteModal = {
+  url: string | null
+  error: string | null
+  cargando: boolean
+}
+
 export function PedidosAdmin() {
   const [ordenes, setOrdenes] = useState<OrdenConItems[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,6 +60,7 @@ export function PedidosAdmin() {
   const [filtro, setFiltro] = useState<'' | EstadoOrden>('')
   const [busqueda, setBusqueda] = useState('')
   const [detalle, setDetalle] = useState<OrdenConItems | null>(null)
+  const [comprobanteModal, setComprobanteModal] = useState<EstadoComprobanteModal | null>(null)
   const [recarga, setRecarga] = useState(0)
   const [notificacion, setNotificacion] = useState<string | null>(null)
 
@@ -95,6 +101,16 @@ export function PedidosAdmin() {
       o.cliente_email?.toLowerCase().includes(q)
     )
   })
+
+  async function abrirComprobanteModal(valor: string | null | undefined) {
+    setComprobanteModal({ url: null, error: null, cargando: true })
+    const resultado = await comprobanteFirmado(valor)
+    setComprobanteModal({
+      url: resultado.url,
+      error: resultado.error,
+      cargando: false,
+    })
+  }
 
   return (
     <div>
@@ -183,8 +199,9 @@ export function PedidosAdmin() {
                     <td>
                       {o.comprobante_url ? (
                         <button
+                          type="button"
                           className="btn btn-xs btn-outline btn-primary"
-                          onClick={() => setDetalle(o)}
+                          onClick={() => abrirComprobanteModal(o.comprobante_url)}
                         >
                           Ver comprobante
                         </button>
@@ -205,9 +222,17 @@ export function PedidosAdmin() {
         </div>
       )}
 
+      {comprobanteModal && (
+        <ModalComprobante
+          estado={comprobanteModal}
+          onCerrar={() => setComprobanteModal(null)}
+        />
+      )}
+
       {detalle && (
         <PedidoDetalle
           orden={detalle}
+          onAbrirComprobante={abrirComprobanteModal}
           onCerrar={() => setDetalle(null)}
           onActualizado={() => {
             setDetalle(null)
@@ -215,62 +240,29 @@ export function PedidosAdmin() {
             setRecarga((n) => n + 1)
           }}
         />
-      )}
+      )
+      }
     </div>
   )
 }
 
 function PedidoDetalle({
   orden,
+  onAbrirComprobante,
   onCerrar,
   onActualizado,
 }: {
   orden: OrdenConItems
+  onAbrirComprobante: (valor: string | null | undefined) => void
   onCerrar: () => void
   onActualizado: () => void
 }) {
   const [estado, setEstado] = useState<EstadoOrden>((orden.estado as EstadoOrden) ?? 'pendiente')
   const [guardando, setGuardando] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [mostrarComprobante, setMostrarComprobante] = useState(false)
   const [productoAmpliado, setProductoAmpliado] = useState<ProductoLightbox | null>(null)
   useCierreModal(true, onCerrar)
-  useCierreModal(mostrarComprobante, () => setMostrarComprobante(false))
-
-  // El bucket de comprobantes es privado: la URL se pide al abrir el modal y
-  // expira en 5 minutos, así que hay que firmarla de nuevo en cada apertura.
-  const [comprobante, setComprobante] = useState<{ url: string | null; error: string | null }>({
-    url: null,
-    error: null,
-  })
-  const [falloComprobante, setFalloComprobante] = useState(false)
   const [copiadoTimerId, setCopiadoTimerId] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!mostrarComprobante) return
-
-    let vigente = true
-    // El reseteo va en `abrirComprobante`, no acá: setState directo en el cuerpo
-    // del efecto dispara un render en cascada.
-    comprobanteFirmado(orden.comprobante_url).then((res) => {
-      if (vigente) setComprobante(res)
-    })
-
-    return () => {
-      vigente = false
-    }
-  }, [mostrarComprobante, orden.comprobante_url])
-
-  const urlComprobante = comprobante.url
-    ? obtenerUrlImagen(comprobante.url, { carpeta: 'comprobantes' })
-    : IMAGEN_FALLBACK
-  const srcComprobante = falloComprobante ? IMAGEN_FALLBACK : urlComprobante
-
-  function abrirComprobante() {
-    setComprobante({ url: null, error: null })
-    setFalloComprobante(false)
-    setMostrarComprobante(true)
-  }
 
   const envioDetalle = orden.envio_detalle as EnvioDetalle | null | undefined
   const esRetiro = envioDetalle?.metodo === 'retiro' || orden.direccion === 'Retiro en showroom'
@@ -428,25 +420,6 @@ function PedidoDetalle({
               </div>
             </section>
 
-            {/* Comprobante */}
-            {orden.comprobante_url && (
-              <section>
-                <h3 className="font-semibold text-sm mb-2 text-gray-900">Comprobante de pago</h3>
-                <div className="bg-base-200 rounded-xl p-4">
-                  <button
-                    type="button"
-                    onClick={abrirComprobante}
-                    className="btn btn-sm btn-outline btn-primary gap-2"
-                  >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
-                    </svg>
-                    Ver comprobante
-                  </button>
-                </div>
-              </section>
-            )}
-
             {/* Items */}
             <section>
               <h3 className="font-semibold text-sm mb-2 text-gray-900">Ítems</h3>
@@ -501,6 +474,20 @@ function PedidoDetalle({
               </div>
               {errorMsg && <div className="alert alert-error text-sm mt-2">{errorMsg}</div>}
             </section>
+
+            {/* Comprobante */}
+            {orden.comprobante_url && (
+              <section>
+                <h3 className="font-semibold text-sm mb-2 text-gray-900">Comprobante de pago</h3>
+                <button
+                  type="button"
+                  onClick={() => onAbrirComprobante(orden.comprobante_url)}
+                  className="btn btn-sm btn-outline btn-primary"
+                >
+                  Ver comprobante
+                </button>
+              </section>
+            )}
           </div>
         </div>
       </dialog>
@@ -509,58 +496,49 @@ function PedidoDetalle({
         producto={productoAmpliado}
         onCerrar={() => setProductoAmpliado(null)}
       />
-
-      {/* Modal de comprobante */}
-      {mostrarComprobante && orden.comprobante_url && (
-        <dialog open className="modal modal-open" onClose={() => setMostrarComprobante(false)}>
-          <form method="dialog" className="modal-backdrop">
-            <button onClick={() => setMostrarComprobante(false)}>cerrar</button>
-          </form>
-          <div className="modal-box max-w-3xl p-0 overflow-hidden rounded-3xl">
-            <div className="flex items-center justify-between p-4 border-b border-base-300">
-              <h3 className="font-bold text-gray-900">Comprobante de pago</h3>
-            </div>
-            <div className="p-4">
-              {comprobante.error ? (
-                <div className="alert alert-error text-sm">
-                  {comprobante.error}
-                </div>
-              ) : !comprobante.url ? (
-                <div className="flex items-center justify-center h-[40vh]">
-                  <span className="loading loading-spinner loading-lg" />
-                </div>
-              ) : comprobante.url.toLowerCase().split('?')[0].endsWith('.pdf') ? (
-                <iframe
-                  src={comprobante.url}
-                  className="w-full h-[70vh] rounded-lg"
-                  title="Comprobante"
-                />
-              ) : (
-                <img
-                  src={srcComprobante}
-                  alt="Comprobante de pago"
-                  loading="lazy"
-                  decoding="async"
-                  className="max-w-full max-h-[70vh] mx-auto rounded-lg object-contain"
-                  onError={() => setFalloComprobante(true)}
-                />
-              )}
-            </div>
-            <div className="p-4 border-t border-base-300 flex justify-end">
-              {comprobante.url && (
-                <a
-                  href={comprobante.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-sm btn-outline"
-                >
-                  Abrir en nueva pestaña
-                </a>
-              )}
-            </div>
-          </div>
-        </dialog>
-      )}
     </>
+  )
+}
+
+function ModalComprobante({
+  estado,
+  onCerrar,
+}: {
+  estado: EstadoComprobanteModal
+  onCerrar: () => void
+}) {
+  useCierreModal(true, onCerrar)
+  const esPdf = estado.url?.toLowerCase().split('?')[0].endsWith('.pdf')
+
+  return (
+    <dialog open className="modal modal-open" onClose={onCerrar}>
+      <form method="dialog" className="modal-backdrop">
+        <button onClick={onCerrar}>cerrar</button>
+      </form>
+      <div className="modal-box max-w-3xl p-0 overflow-hidden rounded-3xl">
+        <div className="flex items-center justify-between p-4 border-b border-base-300">
+          <h3 className="font-bold text-gray-900">Comprobante de pago</h3>
+          <button type="button" className="btn btn-sm btn-circle btn-ghost" onClick={onCerrar}>✕</button>
+        </div>
+        <div className="p-4">
+          {estado.cargando ? (
+            <div className="flex items-center justify-center h-[40vh]">
+              <span className="loading loading-spinner loading-lg" />
+            </div>
+          ) : estado.error ? (
+            <div className="alert alert-error text-sm">{estado.error}</div>
+          ) : esPdf ? (
+            <iframe src={estado.url ?? ''} className="w-full h-[70vh] rounded-lg" title="Comprobante" />
+          ) : (
+            <img
+              src={estado.url ?? ''}
+              alt="Comprobante de pago"
+              loading="lazy"
+              className="max-w-full max-h-[70vh] mx-auto rounded-lg object-contain"
+            />
+          )}
+        </div>
+      </div>
+    </dialog>
   )
 }

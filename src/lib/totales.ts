@@ -1,4 +1,4 @@
-import { calcularDescuentoCupon, type CuponAplicado } from './cupones'
+import { calcularCuponPorBases, type CuponAplicado } from './cupones'
 import {
   calcularDescuentoOutfit,
   DESCUENTO_OUTFIT_PCT,
@@ -45,11 +45,14 @@ function round2(valor: number): number {
  * Orden de operaciones (igual en cliente y servidor):
  *   1. Subtotal de productos (precio unitario × cantidad).
  *   2. Promociones automáticas (packs/combos) → `subtotalPostPromociones`.
- *   3. Cupón y descuento por transferencia se calculan ambos sobre
- *      `subtotalPostPromociones` (no en cascada; el cupón no usa el subtotal
- *      ya rebajado por transferencia). El envío nunca entra en la base.
- *   4. Outfit completo: 5% sobre las unidades no consumidas por promociones.
- *   5. Total de productos = subtotalPostPromociones − cupón − transferencia − outfit.
+ *   3. Base por método: en transferencia se descuenta primero el porcentaje de
+ *      transferencia de la tienda (sobre la porción que no es precio fijo).
+ *   4. Cupón proporcional: se calcula por separado sobre la base de lista o
+ *      sobre la base de transferencia (`calcularCuponPorBases`), nunca restando
+ *      el monto nominal de lista al precio de transferencia. El envío nunca
+ *      entra en la base.
+ *   5. Outfit completo: 5% sobre las unidades no consumidas por promociones.
+ *   6. Total de productos = subtotalPostPromociones − transferencia − cupón − outfit.
  *      El costo de envío se suma (o no) después, fuera de este helper.
  */
 export function calcularTotalesCarrito({
@@ -75,7 +78,6 @@ export function calcularTotalesCarrito({
   const descuentoPromociones = resultadoPromociones.descuento
   const subtotalPostPromociones = Math.max(0, round2(total - descuentoPromociones))
 
-  const descuentoCupon = calcularDescuentoCupon(cupon, subtotalPostPromociones)
   const descuentoOutfit = calcularDescuentoOutfit(
     items,
     outfits,
@@ -83,22 +85,18 @@ export function calcularTotalesCarrito({
     resultadoPromociones.unidadesConsumidas,
   )
 
-  const pctTransferencia = Math.min(
-    1,
-    Math.max(0, Number(descuentoTransferenciaTienda) || 0),
+  const cuponBases = calcularCuponPorBases(
+    cupon,
+    subtotalPostPromociones,
+    descuentoTransferenciaTienda,
+    resultadoPromociones.montoPrecioFijoTransferencia,
   )
-  const baseDescuentoTransferencia = esTransferencia
-    ? Math.max(
-        0,
-        round2(
-          subtotalPostPromociones -
-            resultadoPromociones.montoPrecioFijoTransferencia,
-        ),
-      )
-    : 0
   const descuentoTransferencia = esTransferencia
-    ? round2(baseDescuentoTransferencia * pctTransferencia)
+    ? cuponBases.descuentoMetodoTransferencia
     : 0
+  const descuentoCupon = esTransferencia
+    ? cuponBases.descuentoTransferencia
+    : cuponBases.descuentoLista
 
   const totalConDescuento = Math.max(
     0,

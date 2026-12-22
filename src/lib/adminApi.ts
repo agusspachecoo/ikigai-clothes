@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { slugify } from './categorias'
 import { normalizarColores } from './colores'
 import { convertirHEICaJPEG, esHEIC } from './heic'
+import { esUrlCloudinary, subirImagenCloudinary } from './cloudinary'
 import type { ProductoConStock, OutfitConItems, Orden, OrdenItem, Resena } from '../types/database'
 import type { Promocion } from './promociones'
 import type { ComunidadFoto, Categoria, Banner, Talle, Drop } from '../types/database'
@@ -147,14 +148,20 @@ function pathDeImagen(valor: string): string | null {
 }
 
 /**
- * Borra una imagen de `product-images` a partir de su URL pública.
+ * Borra una imagen legacy de `product-images` a partir de su URL pública.
+ *
+ * Las imágenes nuevas viven en Cloudinary y su borrado requiere la API secret,
+ * que no puede estar en el navegador. Para esas URLs no se hace nada: el
+ * archivo queda en Cloudinary y la fila simplemente deja de apuntar a él.
  *
  * Pensado para llamarse DESPUÉS de que la fila ya apunta a la nueva imagen. Si
  * se borra antes de guardar y el guardado falla (o el usuario cancela el
  * modal), la fila queda apuntando a un archivo que ya no existe.
  */
 export async function eliminarImagen(url: string | null | undefined) {
-  const path = url ? pathDeImagen(url) : null
+  if (!url || esUrlCloudinary(url)) return { error: null }
+
+  const path = pathDeImagen(url)
   // `pathDeImagen` devuelve null si la URL no es de este bucket: no se toca nada.
   if (!path) return { error: null }
 
@@ -163,36 +170,21 @@ export async function eliminarImagen(url: string | null | undefined) {
 }
 
 /**
- * Sube una imagen ya comprimida.
+ * Sube una imagen a Cloudinary.
  *
  * Esta función NO borra nada. Las imágenes viejas se limpian con
  * `eliminarImagen()`, y solo recién después de que la fila en la base ya apunte
- * a la nueva. Encadenar el borrado acá parecía más cómodo pero rompe los
- * formularios: con un modal de edición, subir una foto y cancelar dejaba la
- * fila apuntando a un archivo que ya se había borrado.
+ * a la nueva.
  *
- * Antes esta función tenía un `borrarAnterior` que purgaba la carpeta entera.
- * Con `categorias` eso significaba que subir la foto de "Buzos" borraba la de
- * "Remeras", porque todas comparten carpeta. No volver a un borrado por carpeta.
+ * Antes esta función subía a Supabase Storage y tenía un `borrarAnterior` que
+ * purgaba la carpeta entera; no volver a un borrado por carpeta.
  */
 export async function subirImagen(file: File, carpeta: CarpetaImagen = 'productos') {
   // Red de seguridad: nunca subir un HEIC/HEIF tal cual (no se ve en la web).
   // Los flujos normales ya llegan comprimidos a WebP, pero si algún llamador
-  // sube el archivo original lo convertimos acá antes de tocar Storage.
+  // sube el archivo original lo convertimos acá antes de tocar Cloudinary.
   const archivo = esHEIC(file) ? await convertirHEICaJPEG(file) : file
-  const ext = archivo.type === 'image/jpeg' ? 'jpg' : 'webp'
-  const nombre = `${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-
-  const { error } = await supabase.storage.from(BUCKET_IMAGENES).upload(nombre, archivo, {
-    cacheControl: '3600',
-    upsert: false,
-    contentType: archivo.type,
-  })
-
-  if (error) return { url: null, error: error.message }
-
-  const { data } = supabase.storage.from(BUCKET_IMAGENES).getPublicUrl(nombre)
-  return { url: data.publicUrl, error: null }
+  return subirImagenCloudinary(archivo, carpeta)
 }
 
 // ============================================
