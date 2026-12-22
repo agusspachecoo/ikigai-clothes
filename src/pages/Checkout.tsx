@@ -17,7 +17,6 @@ import { cotizarEnvio } from '../lib/cotizacionEnvio'
 import {
   calcularPaqueteEnvio,
   clavePaqueteItems,
-  resumenPaqueteEnvio,
 } from '../lib/paqueteEnvio'
 import { PASOS_PAGO, TEXTO_METODO, type MetodoPago } from '../lib/pagos'
 import { guardarResumen, type ResumenPedido } from '../lib/resumenPedido'
@@ -193,8 +192,6 @@ export function Checkout() {
   const itemsPaqueteKey = clavePaqueteItems(items)
   const cpActual = digitosCp(form.codigo_postal)
   const claveCotizacionActual = `${cpActual}|${itemsPaqueteKey}`
-  const packageSummaryVisible =
-    cotizacion?.packageSummary ?? resumenPaqueteEnvio(paqueteEnvio, 'local')
   const requiereCotizacionManual =
     !retiro &&
     (Boolean(cotizacion?.requiereCotizacionManual) || paqueteEnvio.requiereCotizacionManual)
@@ -966,20 +963,6 @@ export function Checkout() {
                   </button>
 
                   {errorEnvio && <p className="text-error text-xs mt-2">{errorEnvio}</p>}
-
-                  {import.meta.env.DEV && !esEnvioGratisObera && (
-                    <p
-                      data-testid="package-summary-dev"
-                      className="mt-2 rounded-lg border border-dashed border-base-300 bg-base-100 px-2.5 py-1.5 font-mono text-[11px] opacity-70"
-                    >
-                      DEV packageSummary: totalItems={packageSummaryVisible.totalItems} ·
-                      weightGrams={packageSummaryVisible.weightGrams}g · dims=
-                      {packageSummaryVisible.dimensions.length}×
-                      {packageSummaryVisible.dimensions.width}×
-                      {packageSummaryVisible.dimensions.height}cm (
-                      {packageSummaryVisible.source ?? 'local'})
-                    </p>
-                  )}
 
                   {requiereCotizacionManual && !esEnvioGratisObera && (
                     <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs space-y-2">

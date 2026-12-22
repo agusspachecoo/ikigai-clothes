@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { claveOpcion, nombreTransporte, type OpcionEnvio, type ResultadoCotizacion } from '../lib/tarifasEnvio'
 import { cotizarEnvio } from '../lib/cotizacionEnvio'
 import { clavePaqueteItems } from '../lib/paqueteEnvio'
@@ -20,16 +20,19 @@ export function EnvioCalculator({
   showHeader = true,
 }: EnvioCalculatorProps) {
   const [cp, setCp] = useState('')
-  const [resultado, setResultado] = useState<ResultadoCotizacion | null>(null)
+  const [resultadoConKey, setResultadoConKey] = useState<{
+    key: string
+    data: ResultadoCotizacion
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
   const itemsPaqueteKey = clavePaqueteItems(items)
-
   // Si cambia el carrito (producto, cantidad o peso) descartamos la cotización
   // previa para no mostrar el costo de otro bulto.
-  useEffect(() => {
-    setResultado(null)
-  }, [itemsPaqueteKey])
+  const resultado =
+    resultadoConKey?.key === itemsPaqueteKey ? resultadoConKey.data : null
+  const setResultado = (data: ResultadoCotizacion | null) =>
+    setResultadoConKey(data ? { key: itemsPaqueteKey, data } : null)
 
   // Cotiza contra Correo Argentino con el mismo orquestador que el checkout,
   // para que la ficha y la caja de pago muestren exactamente lo mismo.
