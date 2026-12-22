@@ -15,9 +15,9 @@ import { supabase } from './supabase'
 
 export type TipoEntregaMicorreo = 'D' | 'S' | 'ambos'
 
-/** Medidas del paquete por defecto (PRD): 30 × 20 × 5 cm / 300 g por prenda. */
-export const DEF_PESO_G = 300
-export const DEF_DIMENSIONES = { height: 5, width: 20, length: 30 } as const
+/** Medidas del paquete por defecto: 30 × 25 × 5 cm / 400 g por prenda. */
+export const DEF_PESO_G = 400
+export const DEF_DIMENSIONES = { height: 5, width: 25, length: 30 } as const
 
 export interface DimensionesMicorreo {
   /** Gramos (la API acepta de 1 a 25.000 g) */
@@ -91,8 +91,8 @@ export interface SeguimientoMicorreo {
 }
 
 /**
- * Dimensiones del carrito: cada prenda pesa 300 g y entra en un paquete de
- * 30 × 20 × 5 cm (medidas del PRD). El peso se multiplica por la cantidad.
+ * Dimensiones del carrito: cada prenda pesa 400 g y entra en un paquete de
+ * 30 × 25 × 5 cm. El peso se multiplica por la cantidad.
  */
 export function dimensionesPorPrendas(cantidad: number): DimensionesMicorreo {
   const prendas = Math.max(1, Math.round(cantidad))

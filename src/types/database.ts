@@ -17,6 +17,10 @@ export interface Producto {
   color_hex?: string | null
   color_nombre?: string | null
   colores?: string[] | null
+  peso_gramos?: number
+  largo_cm?: number
+  ancho_cm?: number
+  alto_cm?: number
 }
 
 export interface Categoria {

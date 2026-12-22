@@ -11,6 +11,8 @@
 // El secreto vive en SHIPPING_QUOTE_SECRET (Edge Functions secrets).
 // ============================================================
 
+import type { PackageSummary, PaqueteEnvio } from './paqueteEnvio.ts'
+
 export const ORIGEN_CP = '3360'
 export const QUOTE_TTL_MS = 15 * 60 * 1000
 
@@ -86,6 +88,10 @@ export interface ResultadoCotizacion {
   destino: { city: string | null; state: string | null } | null
   paquetes: string
   peso: number
+  peso_gramos?: number
+  dimensiones?: { weight: number; height: number; width: number; length: number }
+  packageSummary?: PackageSummary
+  requiereCotizacionManual?: boolean
   opciones: OpcionEnvio[]
   mock: boolean
   error?: string
@@ -264,10 +270,18 @@ export function marcarTags(opciones: OpcionEnvio[]): void {
   }
 }
 
-export function cotizarLocal(cp: string, bultos: number): ResultadoCotizacion {
+export function cotizarLocal(
+  cp: string,
+  bultos: number,
+  paquete?: PaqueteEnvio,
+): ResultadoCotizacion {
   const limpio = normalizarCp(cp)
   const cantidad = Math.max(1, bultos)
-  const peso = Number(((cantidad * 300) / 1000).toFixed(2))
+  const peso = paquete
+    ? Number((paquete.weight / 1000).toFixed(2))
+    : Number(((cantidad * 400) / 1000).toFixed(2))
+  const descripcionPaquete =
+    paquete?.descripcion || `${cantidad} bulto${cantidad === 1 ? '' : 's'} de 30×25×5 cm`
   const provincia = provinciaPorCp(limpio)
 
   if (limpio.length < 4) {
@@ -290,8 +304,19 @@ export function cotizarLocal(cp: string, bultos: number): ResultadoCotizacion {
       origen_cp: ORIGEN_CP,
       provincia,
       destino: { city: null, state: provincia },
-      paquetes: `${cantidad} bulto${cantidad === 1 ? '' : 's'} de 30×20×5 cm`,
+      paquetes: descripcionPaquete,
       peso,
+      ...(paquete
+        ? {
+            peso_gramos: paquete.weight,
+            dimensiones: {
+              weight: paquete.weight,
+              height: paquete.height,
+              width: paquete.width,
+              length: paquete.length,
+            },
+          }
+        : {}),
       opciones: [{
         id_servicio: 'local-obera-gratis',
         correo_id: 'LOCAL',
@@ -325,8 +350,19 @@ export function cotizarLocal(cp: string, bultos: number): ResultadoCotizacion {
     origen_cp: ORIGEN_CP,
     provincia,
     destino: { city: null, state: provincia },
-    paquetes: `${cantidad} bulto${cantidad === 1 ? '' : 's'} de 30×20×5 cm`,
+    paquetes: descripcionPaquete,
     peso,
+    ...(paquete
+      ? {
+          peso_gramos: paquete.weight,
+          dimensiones: {
+            weight: paquete.weight,
+            height: paquete.height,
+            width: paquete.width,
+            length: paquete.length,
+          },
+        }
+      : {}),
     opciones,
     mock: true,
   }
@@ -404,6 +440,7 @@ export function cotizarConRates(
   cp: string,
   bultos: number,
   rates: RateMicorreo[],
+  paquete?: PaqueteEnvio,
 ): ResultadoCotizacion | null {
   const opciones = rates
     .filter(esClasico)
@@ -414,13 +451,27 @@ export function cotizarConRates(
   marcarTags(opciones)
 
   const provincia = provinciaPorCp(cp)
+  const peso = paquete
+    ? Number((paquete.weight / 1000).toFixed(2))
+    : Number(((bultos * 400) / 1000).toFixed(2))
   return {
     codigo_postal: normalizarCp(cp),
     origen_cp: ORIGEN_CP,
     provincia,
     destino: { city: null, state: provincia },
-    paquetes: `${bultos} bulto${bultos === 1 ? '' : 's'} de 30×20×5 cm`,
-    peso: Number(((bultos * 300) / 1000).toFixed(2)),
+    paquetes: paquete?.descripcion || `${bultos} bulto${bultos === 1 ? '' : 's'} de 30×25×5 cm`,
+    peso,
+    ...(paquete
+      ? {
+          peso_gramos: paquete.weight,
+          dimensiones: {
+            weight: paquete.weight,
+            height: paquete.height,
+            width: paquete.width,
+            length: paquete.length,
+          },
+        }
+      : {}),
     opciones,
     mock: false,
   }

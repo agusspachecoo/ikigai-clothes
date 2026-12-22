@@ -68,6 +68,57 @@ export interface DimensionesEnvioEnteras {
   length: number
 }
 
+export interface PackageSummary {
+  totalItems: number
+  weightGrams: number
+  dimensions: DimensionesEnvioEnteras
+  empaque: 'bolsa' | 'caja'
+  source?: 'db' | 'fallback_categoria' | 'local'
+}
+
+export interface ItemClavePaquete {
+  producto_id: string
+  talle?: string | null
+  cantidad: number
+  peso_gramos?: number | null
+}
+
+/**
+ * Clave determinística del carrito para invalidar/recalcular cotizaciones de
+ * envío cuando cambia el producto, talle, cantidad o peso en gramos.
+ */
+export function clavePaqueteItems(items: ItemClavePaquete[]): string {
+  return items
+    .map((i) => ({
+      id: String(i.producto_id ?? '').trim(),
+      talle: String(i.talle ?? '').trim(),
+      cantidad: Math.max(0, Math.floor(Number(i.cantidad) || 0)),
+      peso: positivoEntero(i.peso_gramos) ?? 0,
+    }))
+    .filter((i) => i.id && i.cantidad > 0)
+    .sort((a, b) => `${a.id}:${a.talle}`.localeCompare(`${b.id}:${b.talle}`))
+    .map((i) => `${i.id}:${i.talle}:${i.cantidad}:${i.peso}`)
+    .join('|')
+}
+
+export function resumenPaqueteEnvio(
+  paquete: PaqueteEnvio,
+  source?: PackageSummary['source'],
+): PackageSummary {
+  return {
+    totalItems: paquete.cantidadPrendas,
+    weightGrams: paquete.weight,
+    dimensions: {
+      weight: paquete.weight,
+      height: paquete.height,
+      width: paquete.width,
+      length: paquete.length,
+    },
+    empaque: paquete.empaque,
+    ...(source ? { source } : {}),
+  }
+}
+
 export interface PaqueteEnvio extends DimensionesEnvioEnteras {
   /** Suma de peso de productos sin empaque, en gramos. */
   pesoProductos: number

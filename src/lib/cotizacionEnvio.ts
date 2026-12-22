@@ -69,6 +69,24 @@ export async function cotizarEnvio(
 
   const respuesta = data as (ResultadoCotizacion & { error?: string }) | null
   if (!respuesta) return error('No pudimos cotizar el envío.')
+  if (import.meta.env.DEV && respuesta.packageSummary) {
+    console.info('[cotizar-envio] packageSummary', {
+      cp,
+      mock: respuesta.mock ?? false,
+      packageSummary: respuesta.packageSummary,
+      opciones: Array.isArray(respuesta.opciones)
+        ? respuesta.opciones.map((o) => ({ servicio: o.id_servicio, costo: o.costo }))
+        : [],
+    })
+  }
+
+  if (respuesta.requiereCotizacionManual) {
+    return {
+      ...respuesta,
+      requiereCotizacionManual: true,
+      opciones: [],
+    }
+  }
   // Si la Edge Function reportó error (CP inexistente, sin cobertura, etc.)
   // nunca se devuelven opciones: el frontend no debe mostrar precios de un
   // código postal que no tiene cobertura logística.

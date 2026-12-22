@@ -71,6 +71,11 @@ function OutfitModalContent({ outfit, onClose }: { outfit: OutfitConItems; onClo
               nombre: p.nombre,
               imagen: imagenProducto(p.imagenes[0], 0),
               precio_unitario: precioConDescuento(p.precio, p.discount_percent),
+              categoria: p.categoria,
+              peso_gramos: p.peso_gramos ?? null,
+              largo_cm: p.largo_cm ?? null,
+              ancho_cm: p.ancho_cm ?? null,
+              alto_cm: p.alto_cm ?? null,
             },
           ]
         }),

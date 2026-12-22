@@ -20,7 +20,7 @@
 // ============================================================
 
 import { corsHeadersFor, json } from '../_shared/cors.ts'
-import { validarCupon, type Cupon } from '../_shared/cupones.ts'
+import { calcularCuponPorBases, validarCupon, type Cupon } from '../_shared/cupones.ts'
 import { precioUnitarioReal, round2, type ProductoPrecio } from '../_shared/precios.ts'
 import {
   calcularDescuentoOutfit,
@@ -42,6 +42,7 @@ import {
   verificarCotizacion,
   type QuotePayload,
 } from '../_shared/envio.ts'
+import { calcularPaqueteEnvio, type PaqueteEnvio } from '../_shared/paqueteEnvio.ts'
 import {
   cargarOrdenParaEmail,
   enviarAlertaNuevoPedido,
@@ -57,6 +58,11 @@ interface ItemInput {
 }
 
 interface ProductoConTalles extends ProductoPrecio {
+  categoria?: string | null
+  peso_gramos?: number | null
+  largo_cm?: number | null
+  ancho_cm?: number | null
+  alto_cm?: number | null
   variaciones_stock: { talle: string; stock_disponible: number }[]
 }
 
@@ -90,6 +96,7 @@ function detalleEnvio(
   costo: number,
   cp: string,
   retiro: boolean,
+  paquete: PaqueteEnvio,
 ): Record<string, unknown> {
   if (retiro) return { metodo: 'retiro' }
 
@@ -105,6 +112,15 @@ function detalleEnvio(
     origen_cp: ORIGEN_CP,
     costo,
     quote_mock: quote?.mock ?? null,
+    peso_gramos: paquete.weight,
+    empaque: paquete.empaque,
+    dimensiones: {
+      weight: paquete.weight,
+      height: paquete.height,
+      width: paquete.width,
+      length: paquete.length,
+    },
+    requiere_cotizacion_manual: paquete.requiereCotizacionManual,
   }
 }
 
@@ -298,7 +314,7 @@ Deno.serve(async (req) => {
 
     const { data: productos, error: errorProductos } = await supabase
       .from('productos')
-      .select('id, nombre, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
+      .select('id, nombre, categoria, peso_gramos, largo_cm, ancho_cm, alto_cm, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
       .in('id', idsUnicos)
 
     if (errorProductos) {
@@ -409,6 +425,19 @@ Deno.serve(async (req) => {
     const subtotalReal = round2(
       itemsResueltos.reduce((n, i) => n + i.precio_unitario * i.cantidad, 0),
     )
+    const paqueteEnvio = calcularPaqueteEnvio(
+      itemsResueltos.map((i) => {
+        const p = catalogo.get(i.producto_id)
+        return {
+          cantidad: i.cantidad,
+          categoria: p?.categoria ?? null,
+          peso_gramos: p?.peso_gramos ?? null,
+          largo_cm: p?.largo_cm ?? null,
+          ancho_cm: p?.ancho_cm ?? null,
+          alto_cm: p?.alto_cm ?? null,
+        }
+      }),
+    )
 
     // ---------------------------------------------------------------
     // PASO 3.5: promociones automáticas (packs/combos). Se recalculan enteras
@@ -463,8 +492,21 @@ Deno.serve(async (req) => {
     )
 
     // ---------------------------------------------------------------
-    // PASO 4: cupón, revalidado contra el subtotal real.
+    // PASO 4: base por transferencia y cupón proporcional.
+    // El cupón se valida (activo, vigencia, usos, mínimo de compra) sobre el
+    // subtotal de lista con promociones, pero su descuento se calcula sobre la
+    // base del método elegido (`subtotalLista` o `subtotalTransferencia`).
     // ---------------------------------------------------------------
+    const cuponBasesSinCupon = calcularCuponPorBases(
+      null,
+      subtotalPostPromociones,
+      pctTransferencia,
+      resultadoPromociones.montoPrecioFijoTransferencia,
+    )
+    const descuentoTransferencia = esTransferencia
+      ? cuponBasesSinCupon.descuentoMetodoTransferencia
+      : 0
+
     let descuentoCupon = 0
     const codigoCupon = String(cupon_codigo ?? '').trim().toUpperCase()
 
@@ -480,24 +522,16 @@ Deno.serve(async (req) => {
         return responder({ error: resultado.motivo ?? 'El cupón no es válido.' }, { status: 409 })
       }
 
-      descuentoCupon = resultado.descuento
+      const cuponBases = calcularCuponPorBases(
+        cupon as Cupon,
+        subtotalPostPromociones,
+        pctTransferencia,
+        resultadoPromociones.montoPrecioFijoTransferencia,
+      )
+      descuentoCupon = esTransferencia
+        ? cuponBases.descuentoTransferencia
+        : cuponBases.descuentoLista
     }
-
-    // ---------------------------------------------------------------
-    // PASO 5: descuento por transferencia, calculado acá.
-    // ---------------------------------------------------------------
-    const baseDescuentoTransferencia = esTransferencia
-      ? Math.max(
-          0,
-          round2(
-            subtotalPostPromociones -
-              resultadoPromociones.montoPrecioFijoTransferencia,
-          ),
-        )
-      : 0
-    const descuentoTransferencia = esTransferencia
-      ? round2(baseDescuentoTransferencia * pctTransferencia)
-      : 0
 
     // ---------------------------------------------------------------
     // PASO 6: envío. Se recalcula el envío gratis contra la config.
@@ -554,6 +588,18 @@ Deno.serve(async (req) => {
           { status: 409 },
         )
       }
+    }
+
+    if (!esRetiro && !correspondeEnvioGratis && paqueteEnvio.requiereCotizacionManual) {
+      return responder(
+        {
+          error:
+            'Tu pedido supera los 25 kg y requiere cotización manual de envío. Escribinos por WhatsApp para coordinarlo.',
+          code: 'ENVIO_COTIZACION_MANUAL',
+          peso_gramos: paqueteEnvio.weight,
+        },
+        { status: 409 },
+      )
     }
 
     let costoEnvioFinal = 0
@@ -624,7 +670,7 @@ Deno.serve(async (req) => {
         descuento_outfit: descuentoOutfit,
         guest_token_hash: guestTokenHash,
         guest_token_expira_at: guestTokenExpira,
-        envio_detalle: detalleEnvio(quote, costoEnvioFinal, cp, esRetiro),
+        envio_detalle: detalleEnvio(quote, costoEnvioFinal, cp, esRetiro, paqueteEnvio),
       },
     ])
 

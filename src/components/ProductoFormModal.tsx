@@ -5,6 +5,12 @@ import { ImageUploader } from './ImageUploader'
 import { ImagenSegura } from './ImagenSegura'
 import { ordenarTalles } from '../lib/talles'
 import { COLORES_SUGERIDOS, normalizarColores } from '../lib/colores'
+import {
+  MEDIDAS_ENVIO_DEFAULT,
+  PRESETS_ENVIO_CATEGORIA,
+  presetEnvioPorCategoria,
+  type MedidasEnvio,
+} from '../lib/paqueteEnvio'
 import { useCierreModal } from '../hooks/useCierreModal'
 import { useTienda } from '../context/tienda'
 import {
@@ -71,6 +77,10 @@ interface FormState {
   color_hex: string
   color_nombre: string
   colores: string[]
+  peso_gramos: string
+  largo_cm: string
+  ancho_cm: string
+  alto_cm: string
 }
 
 function crearForm(
@@ -96,8 +106,14 @@ function crearForm(
       color_hex: '#000000',
       color_nombre: '',
       colores: [],
+      peso_gramos: String(MEDIDAS_ENVIO_DEFAULT.peso_gramos),
+      largo_cm: String(MEDIDAS_ENVIO_DEFAULT.largo_cm),
+      ancho_cm: String(MEDIDAS_ENVIO_DEFAULT.ancho_cm),
+      alto_cm: String(MEDIDAS_ENVIO_DEFAULT.alto_cm),
     }
   }
+
+  const preset = presetEnvioPorCategoria(producto.categoria) ?? MEDIDAS_ENVIO_DEFAULT
 
   const descuento = clampDescuento(producto.discount_percent ?? 0)
   const precioListaBase = Number(producto.precio) || 0
@@ -136,6 +152,10 @@ function crearForm(
     colores: normalizarColores(
       producto.colores ?? (producto.color_nombre ? [producto.color_nombre] : []),
     ),
+    peso_gramos: String(producto.peso_gramos ?? preset.peso_gramos),
+    largo_cm: String(producto.largo_cm ?? preset.largo_cm),
+    ancho_cm: String(producto.ancho_cm ?? preset.ancho_cm),
+    alto_cm: String(producto.alto_cm ?? preset.alto_cm),
   }
 }
 
@@ -166,6 +186,7 @@ export function ProductoFormModal({
   const [guardando, setGuardando] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [nuevoColor, setNuevoColor] = useState('')
+  const [envioEditadoManual, setEnvioEditadoManual] = useState(Boolean(producto?.peso_gramos))
   useCierreModal(true, onCerrar)
 
   const descuentoPromocional = clampDescuento(form.discount_percent)
@@ -185,6 +206,40 @@ export function ProductoFormModal({
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  function aplicarMedidasEnvio(medidas: MedidasEnvio) {
+    setForm((f) => ({
+      ...f,
+      peso_gramos: String(medidas.peso_gramos),
+      largo_cm: String(medidas.largo_cm),
+      ancho_cm: String(medidas.ancho_cm),
+      alto_cm: String(medidas.alto_cm),
+    }))
+  }
+
+  function setCategoria(categoria: string) {
+    const preset = presetEnvioPorCategoria(categoria)
+    setForm((f) => ({
+      ...f,
+      categoria,
+      ...(!envioEditadoManual && preset
+        ? {
+            peso_gramos: String(preset.peso_gramos),
+            largo_cm: String(preset.largo_cm),
+            ancho_cm: String(preset.ancho_cm),
+            alto_cm: String(preset.alto_cm),
+          }
+        : {}),
+    }))
+  }
+
+  function setMedidaEnvio(
+    campo: 'peso_gramos' | 'largo_cm' | 'ancho_cm' | 'alto_cm',
+    valor: string,
+  ) {
+    setEnvioEditadoManual(true)
+    setField(campo, valor)
   }
 
   function setPrecioTransferencia(valor: string) {
@@ -312,6 +367,19 @@ export function ProductoFormModal({
     }
 
     const colorNombreFinal = form.color_nombre.trim() || form.colores[0] || ''
+    const pesoGramos = Math.round(Number(form.peso_gramos))
+    const largoCm = Math.round(Number(form.largo_cm))
+    const anchoCm = Math.round(Number(form.ancho_cm))
+    const altoCm = Math.round(Number(form.alto_cm))
+    if (
+      !Number.isFinite(pesoGramos) || pesoGramos <= 0 ||
+      !Number.isFinite(largoCm) || largoCm <= 0 ||
+      !Number.isFinite(anchoCm) || anchoCm <= 0 ||
+      !Number.isFinite(altoCm) || altoCm <= 0
+    ) {
+      setErrorMsg('El peso y las dimensiones de envío deben ser números enteros mayores a 0.')
+      return
+    }
 
     setGuardando(true)
     const res = await guardarProducto({
@@ -330,6 +398,10 @@ export function ProductoFormModal({
       color_hex: form.color_hex,
       color_nombre: colorNombreFinal,
       colores: form.colores,
+      peso_gramos: pesoGramos,
+      largo_cm: largoCm,
+      ancho_cm: anchoCm,
+      alto_cm: altoCm,
       talles: form.talles.map((t) => ({
         talle: t.talle,
         stock_disponible: Number(t.stock_disponible) || 0,
@@ -408,7 +480,7 @@ export function ProductoFormModal({
                   className={INPUT_CLS}
                   placeholder="Ej: Remeras"
                   value={form.categoria}
-                  onChange={(e) => setField('categoria', e.target.value)}
+                  onChange={(e) => setCategoria(e.target.value)}
                   required
                 />
                 <datalist id="categorias">
@@ -637,7 +709,79 @@ export function ProductoFormModal({
             </div>
           </SeccionForm>
 
-          {/* Bloque 5: Imágenes. Un único uploader para 1 o varias; la
+          {/* Bloque 5: Peso y dimensiones para cotización en MiCorreo */}
+          <SeccionForm titulo="Peso y dimensiones para envío (MiCorreo)">
+            <p className="text-xs text-neutral-600 font-medium mb-3">
+              Se completan automáticamente según la categoría o usando un preset rápido.
+            </p>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {PRESETS_ENVIO_CATEGORIA.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="btn btn-xs btn-outline border-2 font-bold"
+                  onClick={() => {
+                    setEnvioEditadoManual(true)
+                    aplicarMedidasEnvio(preset)
+                  }}
+                >
+                  {preset.etiqueta}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <label className={LABEL_CLS}>
+                Peso (g)
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={INPUT_CLS}
+                  value={form.peso_gramos}
+                  onChange={(e) => setMedidaEnvio('peso_gramos', e.target.value)}
+                  required
+                />
+              </label>
+              <label className={LABEL_CLS}>
+                Largo (cm)
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={INPUT_CLS}
+                  value={form.largo_cm}
+                  onChange={(e) => setMedidaEnvio('largo_cm', e.target.value)}
+                  required
+                />
+              </label>
+              <label className={LABEL_CLS}>
+                Ancho (cm)
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={INPUT_CLS}
+                  value={form.ancho_cm}
+                  onChange={(e) => setMedidaEnvio('ancho_cm', e.target.value)}
+                  required
+                />
+              </label>
+              <label className={LABEL_CLS}>
+                Alto (cm)
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={INPUT_CLS}
+                  value={form.alto_cm}
+                  onChange={(e) => setMedidaEnvio('alto_cm', e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+          </SeccionForm>
+
+          {/* Bloque 6: Imágenes. Un único uploader para 1 o varias; la
               posición 0 del array sigue siendo la imagen principal. */}
           <SeccionForm titulo="Imágenes">
             <p className="text-xs text-neutral-600 font-medium mb-3">

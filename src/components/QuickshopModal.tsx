@@ -86,6 +86,11 @@ export function QuickshopModal({
       origen: 'individual',
       outfitId: null,
       outfitNombre: null,
+      categoria: producto.categoria,
+      peso_gramos: producto.peso_gramos ?? null,
+      largo_cm: producto.largo_cm ?? null,
+      ancho_cm: producto.ancho_cm ?? null,
+      alto_cm: producto.alto_cm ?? null,
     }
   }
 

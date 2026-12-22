@@ -14,6 +14,11 @@ import {
 } from '../lib/pedidoPendiente'
 import { claveOpcion, nombreTransporte, ORIGEN_CP, type OpcionEnvio, type ResultadoCotizacion } from '../lib/tarifasEnvio'
 import { cotizarEnvio } from '../lib/cotizacionEnvio'
+import {
+  calcularPaqueteEnvio,
+  clavePaqueteItems,
+  resumenPaqueteEnvio,
+} from '../lib/paqueteEnvio'
 import { PASOS_PAGO, TEXTO_METODO, type MetodoPago } from '../lib/pagos'
 import { guardarResumen, type ResumenPedido } from '../lib/resumenPedido'
 import { CouponInput } from '../components/CouponInput'
@@ -184,6 +189,15 @@ export function Checkout() {
   }, [resetCarga])
 
   const retiro = opcionEnvio?.id_servicio === OPCION_SHOWROOM.id_servicio
+  const paqueteEnvio = calcularPaqueteEnvio(items)
+  const itemsPaqueteKey = clavePaqueteItems(items)
+  const cpActual = digitosCp(form.codigo_postal)
+  const claveCotizacionActual = `${cpActual}|${itemsPaqueteKey}`
+  const packageSummaryVisible =
+    cotizacion?.packageSummary ?? resumenPaqueteEnvio(paqueteEnvio, 'local')
+  const requiereCotizacionManual =
+    !retiro &&
+    (Boolean(cotizacion?.requiereCotizacionManual) || paqueteEnvio.requiereCotizacionManual)
 
   const esTransferencia = metodoPago === 'transferencia'
   const totales = esTransferencia ? totalesTransferencia : totalesTarjeta
@@ -199,8 +213,16 @@ export function Checkout() {
   const beneficioCupon = cupon ? formatearBeneficioCupon(cupon) : null
 
   const aplicarCotizacion = useCallback(
-    (res: ResultadoCotizacion | null, cpConsultado: string) => {
+    (res: ResultadoCotizacion | null, cpConsultado: string, claveConsultada: string) => {
       if (!res) return
+      if (res.requiereCotizacionManual) {
+        setCotizacion(res)
+        setOpcionesEnvio([])
+        setOpcionEnvio(null)
+        setOpcionesDeCp(claveConsultada)
+        setErrorEnvio(null)
+        return
+      }
       const sinCobertura =
         res.error ||
         !res.opciones ||
@@ -216,17 +238,20 @@ export function Checkout() {
       }
       setCotizacion(res)
       setOpcionesEnvio(res.opciones)
-      setOpcionesDeCp(res.codigo_postal)
+      setOpcionesDeCp(claveConsultada)
       setErrorEnvio(null)
       if (res.opciones.length === 0) {
         setOpcionEnvio(null)
       } else {
         setOpcionEnvio((actual: OpcionEnvio | null) => {
-          if (!actual || actual.id_servicio === OPCION_SHOWROOM.id_servicio) return actual
+          if (actual?.id_servicio === OPCION_SHOWROOM.id_servicio) return actual
           const gratis = res.opciones.find((o) => o.costo === 0 || o.service_type?.code === 'GRATIS')
           if (gratis) return gratis
-          const sigue = res.opciones.some((o) => o.id_servicio === actual.id_servicio)
-          return sigue ? actual : null
+          if (!actual) return null
+          // Se reemplaza por la opción nueva (con el costo y quote_token
+          // recalculados), no se conserva el objeto viejo de la cotización
+          // anterior.
+          return res.opciones.find((o) => claveOpcion(o) === claveOpcion(actual)) ?? null
         })
       }
     },
@@ -252,15 +277,21 @@ export function Checkout() {
 
     let cancelled = false
     const secuencia = ++secuenciaCotizacionRef.current
+    const claveConsultada = `${cp}|${itemsPaqueteKey}`
 
     const timer = window.setTimeout(async () => {
+      // Ocultamos las opciones viejas mientras llega la nueva cotización, pero
+      // conservamos la opción elegida para reemplazarla por su equivalente con
+      // el costo recalculado (1 vs 3 pantalones) al recibir la respuesta.
+      setOpcionesDeCp(null)
       setCargandoEnvio(true)
       try {
         const res = await cotizarEnvio(cp, items, subtotalConDescuento)
         if (cancelled || secuencia !== secuenciaCotizacionRef.current) return
-        aplicarCotizacion(res, cp)
+        aplicarCotizacion(res, cp, claveConsultada)
       } catch {
         if (!cancelled && secuencia === secuenciaCotizacionRef.current) {
+          setOpcionEnvio(null)
           setErrorEnvio('No pudimos calcular el envío. Intentá de nuevo.')
         }
       } finally {
@@ -274,12 +305,11 @@ export function Checkout() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [form.codigo_postal, retiro, items, aplicarCotizacion, subtotalConDescuento])
+  }, [form.codigo_postal, retiro, items, itemsPaqueteKey, aplicarCotizacion, subtotalConDescuento])
 
-  const cpActual = digitosCp(form.codigo_postal)
   const esEnvioGratisObera = !retiro && cpActual === '3360'
   const cotizando = cargandoEnvio && !retiro && !esEnvioGratisObera && cpActual.length >= 4
-  const opcionesVigentes = opcionesDeCp !== null && opcionesDeCp === cpActual
+  const opcionesVigentes = opcionesDeCp !== null && opcionesDeCp === claveCotizacionActual
 
   const costoEnvio = esEnvioGratisObera ? 0 : (opcionEnvio?.costo ?? 0)
 
@@ -291,6 +321,27 @@ export function Checkout() {
   const costoEnvioCobrado = retiro || esEnvioGratisObera || correspondeEnvioGratis ? 0 : costoEnvio
   const totalFinal = Math.max(0, Math.round((subtotalConDescuento + costoEnvioCobrado) * 100) / 100)
   const faltaParaEnvioGratis = Math.max(0, umbral_envio_gratis - subtotalConDescuento)
+
+  const envioParaMetodo = (subtotalMetodo: number) =>
+    retiro ||
+    esEnvioGratisObera ||
+    (envio_gratis_activo && umbral_envio_gratis > 0 && subtotalMetodo >= umbral_envio_gratis)
+      ? 0
+      : costoEnvio
+  const totalMetodoTarjeta = Math.max(
+    0,
+    Math.round(
+      (totalesTarjeta.totalConDescuento + envioParaMetodo(totalesTarjeta.totalConDescuento)) * 100,
+    ) / 100,
+  )
+  const totalMetodoTransferencia = Math.max(
+    0,
+    Math.round(
+      (totalesTransferencia.totalConDescuento +
+        envioParaMetodo(totalesTransferencia.totalConDescuento)) *
+        100,
+    ) / 100,
+  )
 
   const errores: ErroresFormulario = validarFormulario(form, { retiro })
   const errorVisible = (campo: Campo) => (tocados[campo] ? errores[campo] : undefined)
@@ -401,7 +452,7 @@ export function Checkout() {
         tags: ['cheapest'],
         selectable: true,
       } as OpcionEnvio)
-      setOpcionesDeCp(limpio)
+      setOpcionesDeCp(`${limpio}|${itemsPaqueteKey}`)
       return
     }
 
@@ -418,11 +469,12 @@ export function Checkout() {
     setErrorEnvio(null)
 
     const secuencia = ++secuenciaCotizacionRef.current
+    const claveConsultada = `${limpio}|${itemsPaqueteKey}`
     setCargandoEnvio(true)
     try {
       const res = await cotizarEnvio(limpio, items, subtotalConDescuento)
       if (secuencia !== secuenciaCotizacionRef.current) return
-      aplicarCotizacion(res, limpio)
+      aplicarCotizacion(res, limpio, claveConsultada)
     } catch {
       if (secuencia === secuenciaCotizacionRef.current) {
         setErrorEnvio('No pudimos calcular el envío. Intentá de nuevo.')
@@ -915,6 +967,40 @@ export function Checkout() {
 
                   {errorEnvio && <p className="text-error text-xs mt-2">{errorEnvio}</p>}
 
+                  {import.meta.env.DEV && !esEnvioGratisObera && (
+                    <p
+                      data-testid="package-summary-dev"
+                      className="mt-2 rounded-lg border border-dashed border-base-300 bg-base-100 px-2.5 py-1.5 font-mono text-[11px] opacity-70"
+                    >
+                      DEV packageSummary: totalItems={packageSummaryVisible.totalItems} ·
+                      weightGrams={packageSummaryVisible.weightGrams}g · dims=
+                      {packageSummaryVisible.dimensions.length}×
+                      {packageSummaryVisible.dimensions.width}×
+                      {packageSummaryVisible.dimensions.height}cm (
+                      {packageSummaryVisible.source ?? 'local'})
+                    </p>
+                  )}
+
+                  {requiereCotizacionManual && !esEnvioGratisObera && (
+                    <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs space-y-2">
+                      <p className="font-semibold text-base-content">
+                        Tu pedido supera los 25 kg (
+                        {((cotizacion?.peso_gramos ?? paqueteEnvio.weight) / 1000).toFixed(2)} kg)
+                        y requiere cotización manual de envío.
+                      </p>
+                      <a
+                        href={`${CONTACTO.whatsapp}?text=${encodeURIComponent(
+                          `Hola Ikigai Clothes! Mi pedido supera los 25 kg (${((cotizacion?.peso_gramos ?? paqueteEnvio.weight) / 1000).toFixed(2)} kg) para enviar al CP ${cpActual || 'a confirmar'}. ¿Me ayudás a cotizar el envío?`,
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-xs btn-warning"
+                      >
+                        Cotizar por WhatsApp
+                      </a>
+                    </div>
+                  )}
+
                   {cotizando && !errorEnvio && (
                     <p className="text-xs opacity-60 mt-2 flex items-center gap-2">
                       <span className="loading loading-spinner loading-xs" />
@@ -994,6 +1080,12 @@ export function Checkout() {
                     ? `${cuotas_sin_interes} cuotas sin interés`
                     : 'Tarjeta de crédito o débito'
                 }
+                totalLabel={`$${formatearPrecio(totalMetodoTarjeta)}`}
+                cuponLabel={
+                  totalesTarjeta.descuentoCupon > 0 && beneficioCupon
+                    ? `Cupón ${beneficioCupon}: -$${formatearPrecio(totalesTarjeta.descuentoCupon)}`
+                    : undefined
+                }
                 badge={{ texto: 'COMPRA SEGURA', clases: 'bg-sky-50 text-sky-600 border-sky-100' }}
                 activo="border-zinc-900 ring-zinc-900"
               />
@@ -1008,6 +1100,12 @@ export function Checkout() {
                   descuento_transferencia > 0
                     ? `${Math.round(descuento_transferencia * 100)}% de descuento sobre el subtotal, sin comisión`
                     : 'Sin comisión'
+                }
+                totalLabel={`$${formatearPrecio(totalMetodoTransferencia)}`}
+                cuponLabel={
+                  totalesTransferencia.descuentoCupon > 0 && beneficioCupon
+                    ? `Cupón ${beneficioCupon}: -$${formatearPrecio(totalesTransferencia.descuentoCupon)}`
+                    : undefined
                 }
                 badge={
                   descuento_transferencia > 0
@@ -1164,8 +1262,9 @@ export function Checkout() {
 
                     {descuentoCupon > 0 && descuentoTransferencia > 0 && (
                       <p className="border-t border-success/15 pt-2 text-[11px] leading-snug text-base-content/60">
-                        El cupón y el descuento por transferencia se calculan sobre el mismo
-                        subtotal (no en cascada).
+                        {cupon?.tipo === 'porcentaje' && beneficioCupon
+                          ? `El ${beneficioCupon} del cupón se aplica sobre el subtotal con descuento por transferencia.`
+                          : 'El cupón se descuenta sobre el subtotal con descuento por transferencia.'}
                       </p>
                     )}
                   </div>
@@ -1342,6 +1441,8 @@ function MetodoBoton({
   onClick,
   etiqueta,
   descripcion,
+  totalLabel,
+  cuponLabel,
   badge,
   activo,
 }: {
@@ -1350,6 +1451,8 @@ function MetodoBoton({
   onClick: () => void
   etiqueta: string
   descripcion: string
+  totalLabel?: string
+  cuponLabel?: string
   badge?: { texto: string; clases: string }
   activo: string
 }) {
@@ -1382,6 +1485,16 @@ function MetodoBoton({
       <div>
         <p className="text-base font-bold text-zinc-900">{etiqueta}</p>
         <p className="text-xs font-medium text-zinc-500 mt-0.5">{descripcion}</p>
+        {totalLabel && (
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-zinc-100 pt-2.5">
+            <span className="text-base font-bold text-zinc-900 tabular-nums">{totalLabel}</span>
+            {cuponLabel && (
+              <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">
+                {cuponLabel}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </button>
   )

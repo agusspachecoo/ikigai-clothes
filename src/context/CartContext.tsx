@@ -249,6 +249,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       outfitId: nuevo.outfitId ?? null,
       outfitNombre: nuevo.outfitNombre ?? null,
       outfit_product_ids: nuevo.outfit_product_ids,
+      categoria: nuevo.categoria ?? null,
+      peso_gramos: nuevo.peso_gramos ?? null,
+      largo_cm: nuevo.largo_cm ?? null,
+      ancho_cm: nuevo.ancho_cm ?? null,
+      alto_cm: nuevo.alto_cm ?? null,
     }
   }, [])
 
@@ -274,6 +279,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           outfitId,
           outfitNombre,
           outfit_product_ids,
+          categoria: info?.categoria ?? null,
+          peso_gramos: info?.peso_gramos ?? null,
+          largo_cm: info?.largo_cm ?? null,
+          ancho_cm: info?.ancho_cm ?? null,
+          alto_cm: info?.alto_cm ?? null,
         }
       })
     },
@@ -429,7 +439,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const { data: filas, error } = await supabase
         .from('productos')
-        .select('id, nombre, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
+        .select('id, nombre, categoria, peso_gramos, largo_cm, ancho_cm, alto_cm, precio, discount_percent, activo, variaciones_stock(talle, stock_disponible)')
         .in('id', ids)
 
       if (error) return { cambios: [], error: errorConsulta }
@@ -441,6 +451,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     type ProductoCarrito = {
       id: string
       nombre: string
+      categoria: string | null
+      peso_gramos: number | null
+      largo_cm: number | null
+      ancho_cm: number | null
+      alto_cm: number | null
       precio: number
       discount_percent: number | null
       activo: boolean | null
@@ -494,6 +509,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         stock > 0 && quitarSinStock ? Math.min(item.cantidad, Math.floor(stock)) : item.cantidad
       const precio = precioConDescuento(producto.precio, producto.discount_percent)
       const nombre = String(producto.nombre || item.nombre)
+      const categoria = producto.categoria ?? item.categoria ?? null
+      const peso_gramos = producto.peso_gramos ?? item.peso_gramos ?? null
+      const largo_cm = producto.largo_cm ?? item.largo_cm ?? null
+      const ancho_cm = producto.ancho_cm ?? item.ancho_cm ?? null
+      const alto_cm = producto.alto_cm ?? item.alto_cm ?? null
 
       if (cantidad < item.cantidad) {
         cambios.push(`${etiqueta}: ajustamos la cantidad a ${cantidad} por stock disponible.`)
@@ -506,7 +526,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cantidad !== item.cantidad ||
         precio !== item.precio_unitario ||
         stock !== item.stock_disponible ||
-        nombre !== item.nombre
+        nombre !== item.nombre ||
+        categoria !== (item.categoria ?? null) ||
+        peso_gramos !== (item.peso_gramos ?? null) ||
+        largo_cm !== (item.largo_cm ?? null) ||
+        ancho_cm !== (item.ancho_cm ?? null) ||
+        alto_cm !== (item.alto_cm ?? null)
       ) {
         modificado = true
       }
@@ -518,6 +543,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           precio_unitario: precio,
           cantidad,
           stock_disponible: stock,
+          categoria,
+          peso_gramos,
+          largo_cm,
+          ancho_cm,
+          alto_cm,
         },
       ]
     })

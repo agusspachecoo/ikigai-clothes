@@ -84,4 +84,24 @@ describe('cotizarEnvio', () => {
     expect(res.opciones).toEqual([])
     expect(res.error).toBe('No hay cobertura.')
   })
+
+  it('conserva requiereCotizacionManual cuando el pedido supera los 25 kg', async () => {
+    invoke.mockResolvedValue({
+      data: {
+        codigo_postal: '5000',
+        paquetes: 'Caja 50×40×30 cm (26.25 kg)',
+        peso: 26.25,
+        peso_gramos: 26250,
+        requiereCotizacionManual: true,
+        opciones: [],
+      },
+      error: null,
+    })
+
+    const res = await cotizarEnvio('5000', [item])
+
+    expect(res.requiereCotizacionManual).toBe(true)
+    expect(res.peso_gramos).toBe(26250)
+    expect(res.opciones).toEqual([])
+  })
 })

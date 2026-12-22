@@ -23,6 +23,7 @@
 
 import { corsHeaders, json } from '../_shared/cors.ts'
 import { getSupabaseAdmin, getUsuarioAdmin } from '../_shared/auth.ts'
+import { calcularPaqueteEnvio } from '../_shared/paqueteEnvio.ts'
 
 const API_BASE = 'https://api.correoargentino.com.ar/micorreo/v1'
 
@@ -35,10 +36,10 @@ const TTL_TOKEN_FALLBACK_MS = 2 * 60 * 60 * 1000 // si la API no informa expirac
 // CP de despacho del local (Oberá, Misiones). El checkout siempre despacha desde ahí.
 const CP_ORIGEN_DEFECTO = '3360'
 
-// Paquete por defecto (medidas del PRD: 30 × 20 × 5 cm / 300 g por prenda)
-const DEF_PESO_G = 300
+// Paquete por defecto (400 g / 30 × 25 × 5 cm)
+const DEF_PESO_G = 400
 const DEF_ALTO_CM = 5
-const DEF_ANCHO_CM = 20
+const DEF_ANCHO_CM = 25
 const DEF_LARGO_CM = 30
 
 // Límites de MiCorreo para /rates (peso en gramos, medidas en cm)
@@ -494,6 +495,17 @@ async function cotizarRates(body: Record<string, any>) {
     cpValido(Deno.env.get('CORREO_ARGENTINO_CP_ORIGEN')) ||
     CP_ORIGEN_DEFECTO
 
+  const dimsEntrada = objeto(body.dimensions)
+  const pesoEntrada = Number(
+    dimsEntrada.weight ?? dimsEntrada.peso ?? body.weight ?? body.peso,
+  )
+  if (!Number.isFinite(pesoEntrada) || pesoEntrada <= 0) {
+    throw new MicorreoError(
+      'Falta el peso del paquete (weight en gramos) para cotizar el envío.',
+      400,
+    )
+  }
+
   const dimensions = normalizarDimensiones(body)
   // deliveredType omitido = la API devuelve domicilio y sucursal juntas.
   const deliveredType = normalizarDeliveredType(
@@ -507,6 +519,12 @@ async function cotizarRates(body: Record<string, any>) {
     dimensions,
   }
   if (deliveredType) payload.deliveredType = deliveredType
+
+  console.info('micorreo-envio: POST /rates', {
+    postalCodeOrigin: cpOrigen,
+    postalCodeDestination: cpDestino,
+    dimensions,
+  })
 
   const data = await llamarApi('/rates', { method: 'POST', body: JSON.stringify(payload) })
 
@@ -800,7 +818,7 @@ async function generarEtiquetaOrden(body: Record<string, any>) {
 
   const { data: orden, error } = await supabase
     .from('ordenes')
-    .select('id, cliente_nombre, cliente_email, cliente_telefono, cliente_dni, direccion, codigo_postal, monto_total, costo_envio, envio_detalle, orden_items(cantidad, talle, producto:productos(nombre))')
+    .select('id, cliente_nombre, cliente_email, cliente_telefono, cliente_dni, direccion, codigo_postal, monto_total, costo_envio, envio_detalle, orden_items(cantidad, talle, producto:productos(nombre, categoria, peso_gramos, largo_cm, ancho_cm, alto_cm))')
     .eq('id', ordenId)
     .maybeSingle()
 
@@ -817,10 +835,35 @@ async function generarEtiquetaOrden(body: Record<string, any>) {
     throw new MicorreoError('Esta orden es de retiro en showroom y no requiere etiqueta de envío.', 400)
   }
 
-  const cantidadTotal = Array.isArray((orden as any).orden_items)
-    ? (orden as any).orden_items.reduce((acc: number, it: any) => acc + (Number(it?.cantidad) || 0), 0)
-    : 1
-  const peso = Math.min(PESO_MAX_G, Math.max(DEF_PESO_G, (cantidadTotal || 1) * DEF_PESO_G))
+  const itemsOrden = Array.isArray((orden as any).orden_items) ? (orden as any).orden_items : []
+  const paquete = calcularPaqueteEnvio(
+    itemsOrden.map((it: any) => ({
+      cantidad: Number(it?.cantidad) || 0,
+      categoria: it?.producto?.categoria ?? null,
+      peso_gramos: it?.producto?.peso_gramos ?? null,
+      largo_cm: it?.producto?.largo_cm ?? null,
+      ancho_cm: it?.producto?.ancho_cm ?? null,
+      alto_cm: it?.producto?.alto_cm ?? null,
+    })),
+  )
+
+  if (paquete.requiereCotizacionManual) {
+    throw new MicorreoError(
+      `El pedido supera los 25 kg (${(paquete.weight / 1000).toFixed(2)} kg) y requiere cotización y despacho manual.`,
+      422,
+    )
+  }
+
+  if (paquete.cantidadPrendas <= 0 || paquete.weight <= 0) {
+    throw new MicorreoError(
+      'No se pudo determinar el peso del pedido para generar la etiqueta.',
+      422,
+    )
+  }
+  const peso = paquete.weight
+  const alto = paquete.height
+  const ancho = paquete.width
+  const largo = paquete.length
 
   const detalle = objeto(envioDetalleActual.seleccion ?? envioDetalleActual)
   const modalidad =
@@ -853,9 +896,9 @@ async function generarEtiquetaOrden(body: Record<string, any>) {
           },
           weight: peso,
           declaredValue: Number((orden as any).monto_total) || 1,
-          height: DEF_ALTO_CM,
-          length: DEF_LARGO_CM,
-          width: DEF_ANCHO_CM,
+          height: alto,
+          length: largo,
+          width: ancho,
         },
       })
       envioMicorreo = { ...envioMicorreo, ...objeto(importRes) }

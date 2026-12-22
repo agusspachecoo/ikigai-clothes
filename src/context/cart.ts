@@ -13,6 +13,11 @@ export type DetallePrenda = {
   nombre: string
   imagen: string
   precio_unitario: number
+  categoria?: string | null
+  peso_gramos?: number | null
+  largo_cm?: number | null
+  ancho_cm?: number | null
+  alto_cm?: number | null
 }
 
 export type ResultadoValidacion =

@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { claveOpcion, nombreTransporte, type OpcionEnvio, type ResultadoCotizacion } from '../lib/tarifasEnvio'
 import { cotizarEnvio } from '../lib/cotizacionEnvio'
+import { clavePaqueteItems } from '../lib/paqueteEnvio'
+import { CONTACTO } from '../lib/contacto'
 import type { CartItem } from '../types/cart'
 import { ImagenSegura } from './ImagenSegura'
 
@@ -21,6 +23,13 @@ export function EnvioCalculator({
   const [resultado, setResultado] = useState<ResultadoCotizacion | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
+  const itemsPaqueteKey = clavePaqueteItems(items)
+
+  // Si cambia el carrito (producto, cantidad o peso) descartamos la cotización
+  // previa para no mostrar el costo de otro bulto.
+  useEffect(() => {
+    setResultado(null)
+  }, [itemsPaqueteKey])
 
   // Cotiza contra Correo Argentino con el mismo orquestador que el checkout,
   // para que la ficha y la caja de pago muestren exactamente lo mismo.
@@ -75,6 +84,11 @@ export function EnvioCalculator({
     setCargando(true)
     try {
       const res = await cotizarEnvio(limpio, items)
+      if (res.requiereCotizacionManual) {
+        setError(null)
+        setResultado(res)
+        return
+      }
       const sinCobertura =
         res.error ||
         !res.opciones ||
@@ -162,7 +176,25 @@ export function EnvioCalculator({
         </p>
       )}
 
-      {resultado && !error && !cargando && resultado.opciones.length === 0 && (
+      {resultado && !error && !cargando && resultado.requiereCotizacionManual && (
+        <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs space-y-2">
+          <p className="font-semibold text-base-content">
+            Este pedido supera los 25 kg y requiere cotización manual de envío.
+          </p>
+          <a
+            href={`${CONTACTO.whatsapp}?text=${encodeURIComponent(
+              `Hola Ikigai Clothes! Necesito cotizar un envío de más de 25 kg al CP ${resultado.codigo_postal}.`,
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-xs btn-warning"
+          >
+            Cotizar por WhatsApp
+          </a>
+        </div>
+      )}
+
+      {resultado && !error && !cargando && !resultado.requiereCotizacionManual && resultado.opciones.length === 0 && (
         <p className="text-xs opacity-60 mt-2">
           No se encontraron opciones de envío para el código postal {resultado.codigo_postal}.
         </p>

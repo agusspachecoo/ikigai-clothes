@@ -229,6 +229,10 @@ export interface ProductoInput {
   color_hex?: string | null
   color_nombre?: string | null
   colores?: string[]
+  peso_gramos?: number
+  largo_cm?: number
+  ancho_cm?: number
+  alto_cm?: number
 }
 
 export async function guardarProducto(input: ProductoInput) {
@@ -252,6 +256,10 @@ export async function guardarProducto(input: ProductoInput) {
     color_hex: grupoModelo ? input.color_hex?.trim() || null : null,
     color_nombre: grupoModelo ? input.color_nombre?.trim() || null : null,
     ...(input.colores !== undefined ? { colores: normalizarColores(input.colores) } : {}),
+    ...(input.peso_gramos !== undefined ? { peso_gramos: Math.max(1, Math.round(Number(input.peso_gramos) || 400)) } : {}),
+    ...(input.largo_cm !== undefined ? { largo_cm: Math.max(1, Math.round(Number(input.largo_cm) || 30)) } : {}),
+    ...(input.ancho_cm !== undefined ? { ancho_cm: Math.max(1, Math.round(Number(input.ancho_cm) || 25)) } : {}),
+    ...(input.alto_cm !== undefined ? { alto_cm: Math.max(1, Math.round(Number(input.alto_cm) || 5)) } : {}),
   }
 
   let productoId = input.id ?? ''

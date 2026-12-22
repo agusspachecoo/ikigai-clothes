@@ -9,8 +9,8 @@
 // propia Edge Function y este archivo se queda solo con los tipos.
 // ============================================================
 
-// Peso por prenda: 300 g (paquete de 30 × 20 × 5 cm, medidas del PRD).
-export const DEF_PESO_G = 300
+// Peso por prenda por defecto: 400 g (paquete de 30 × 25 × 5 cm).
+export const DEF_PESO_G = 400
 
 export interface OpcionEnvio {
   id_servicio: string | null
@@ -52,6 +52,16 @@ export interface ResultadoCotizacion {
   destino: { city: string | null; state: string | null } | null
   paquetes: string
   peso: number | null
+  peso_gramos?: number | null
+  dimensiones?: { weight: number; height: number; width: number; length: number } | null
+  packageSummary?: {
+    totalItems: number
+    weightGrams: number
+    dimensions: { weight: number; height: number; width: number; length: number }
+    empaque: 'bolsa' | 'caja'
+    source?: 'db' | 'fallback_categoria' | 'local'
+  } | null
+  requiereCotizacionManual?: boolean
   opciones: OpcionEnvio[]
   mock?: boolean
   error?: string

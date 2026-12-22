@@ -245,3 +245,28 @@ describe('ProductoFormModal: colores', () => {
     )
   })
 })
+
+describe('ProductoFormModal: peso y dimensiones de envío', () => {
+  it('aplica presets de peso/dimensiones y los guarda como enteros', async () => {
+    renderModal(0, { peso_gramos: undefined, largo_cm: undefined, ancho_cm: undefined, alto_cm: undefined })
+
+    fireEvent.click(boton('Pantalón (1000 g)'))
+
+    expect(screen.getByLabelText(/Peso \(g\)/)).toHaveValue(1000)
+    expect(screen.getByLabelText(/Largo \(cm\)/)).toHaveValue(35)
+    expect(screen.getByLabelText(/Ancho \(cm\)/)).toHaveValue(28)
+    expect(screen.getByLabelText(/Alto \(cm\)/)).toHaveValue(6)
+
+    fireEvent.click(boton('Guardar producto'))
+
+    await vi.waitFor(() => expect(mocks.guardarProducto).toHaveBeenCalledTimes(1))
+    expect(mocks.guardarProducto).toHaveBeenCalledWith(
+      expect.objectContaining({
+        peso_gramos: 1000,
+        largo_cm: 35,
+        ancho_cm: 28,
+        alto_cm: 6,
+      }),
+    )
+  })
+})
