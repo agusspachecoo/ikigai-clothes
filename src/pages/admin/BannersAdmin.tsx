@@ -164,10 +164,10 @@ export function BannersAdmin() {
                     onUrl={(url) => setBanner(i, 'imagen_mobile', url)}
                     proporcion="apaisado"
                     altoMinimo="h-44"
-                    texto="Horizontal 4:3 (Mobile)"
+                    texto="Horizontal 4:3 (800x600px)"
                   />
                   <p className="text-xs opacity-60 mt-1">
-                    Formato recomendado Mobile: 4:3 (ej: 800x600px)
+                    Formato recomendado Mobile: Horizontal 4:3 (ej: 800x600px)
                   </p>
                 </div>
 
